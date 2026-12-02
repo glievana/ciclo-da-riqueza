@@ -463,12 +463,12 @@ const seta = (x1, y1, x2, y2, cor = '#E4A73C') => `<path d="M${x1} ${y1} L${x2} 
 function diagrama(m) {
   const fut = m.receita == null, R = m.receita || 0, div = v => (R && v != null ? v / R : null), pv = !!m.previsto;
   const wR = fut ? 0 : (m.pInvestido || 0), wC = fut ? 0 : (m.pEuMereco || 0);
-  const sw = w => (1.6 + Math.min(1, w / 0.4) * 7).toFixed(1), op = w => (0.25 + Math.min(1, w / 0.3) * 0.75).toFixed(2);
+  const sw = () => 3, op = () => 1;   // as duas setas do ciclo com a mesma espessura
   const W = 380, bx = 90, bw = 200;
   return `<svg class="diagrama ${pv ? 'prev' : ''}" viewBox="0 0 ${W} 470" role="img" aria-label="${pv ? 'Ciclo previsto: o que já está comprometido em cada etapa' : 'O ciclo do dinheiro com a porcentagem de cada etapa'}">
     <defs><marker id="pto" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9z" fill="#E4A73C"/></marker>
       <marker id="ptc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9z" fill="#9A9187"/></marker>
-      <marker id="ptr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9z" fill="#D04A3F"/></marker>
+      <marker id="ptr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9z" fill="#D04A3F"/></marker>
       <filter id="brilho" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>
     <g opacity="${op(wR)}"><path d="M16 314 H6 V38 H${bx - 4}" class="loop" stroke="#E4A73C" stroke-width="${sw(wR)}" filter="url(#brilho)" opacity=".6"/>
       <path class="loop desenha" d="M18 314 H8 V38 H${bx - 6}" stroke="#E4A73C" stroke-width="${sw(wR)}" marker-end="url(#pto)"/><path class="loop desenha" d="M18 424 H8 V314" stroke="#E4A73C" stroke-width="${sw(wR)}"/></g>
