@@ -49,6 +49,7 @@ h2{font-size:20px;font-weight:700}
 .periodos::-webkit-scrollbar{display:none}
 .per{flex:0 0 auto;border:1px solid var(--linha);background:transparent;color:var(--cinza);border-radius:999px;padding:7px 14px;font-size:14px;white-space:nowrap}
 .per.fut{font-style:italic}
+.per.pas{opacity:.6}
 .per[aria-pressed="true"]{background:var(--ouro);border-color:var(--ouro);color:var(--carvao);font-weight:700}
 .per.ano{color:var(--ouro);border-color:rgba(228,167,60,.5)}
 .per.ano[aria-pressed="true"]{color:var(--carvao)}
@@ -249,6 +250,26 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .diagrama.prev rect{stroke-dasharray:7 5}
 .selo-prev{display:inline-block;margin:6px 2px 0;font-size:12.5px;font-weight:600;color:var(--ouro);border:1px dashed rgba(228,167,60,.6);border-radius:999px;padding:4px 10px}
 /* fila de classificação e antes de comprar */
+.link-ouro{background:none;border:0;color:var(--ouro);font-size:14px;font-weight:600;padding:4px 0}
+.painel-cat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit}
+.painel-cat>span:first-child svg{width:26px;height:26px;color:var(--ouro)}
+.painel-cat .t{flex:1}.painel-cat small{display:block;color:var(--cinza);font-size:13px;margin-top:2px}
+.dc-nav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px}
+.dc-nav button{background:var(--carvao);border:1px solid var(--linha);border-radius:999px;width:38px;height:38px;color:var(--marfim);font-size:18px}
+.dc-nav button:disabled{opacity:.3}
+.dc-nav b{font-size:17px;text-transform:capitalize}
+.dc-tot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.dc-tot div{background:var(--carvao);border:1px solid var(--linha);border-radius:12px;padding:10px}
+.dc-tot span{display:block;font-size:12px;color:var(--cinza)}.dc-tot b{font-size:16px}
+.dc-cat{padding:11px 0;border-top:1px solid var(--linha);cursor:pointer}
+.dc-cat:first-child{border-top:0}
+.dc-l{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dc-l b{font-size:15px;display:flex;align-items:center;gap:8px}.dc-l i{width:10px;height:10px;border-radius:3px;flex:none}
+.dc-trilho{position:relative;height:8px;background:var(--carvao);border-radius:4px;margin:7px 0 5px}
+.dc-trilho em{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.dc-trilho u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--marfim);opacity:.8}
+.dc-cat small{color:var(--cinza);font-size:12.5px}.dc-cat small .neg{color:var(--rubi-c,#E06A5F)}.dc-cat small .ok{color:var(--verde,#4CAF7A)}
+.dc-graf text{fill:var(--cinza);font-size:10px}
 .entrada-rapida{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .entrada-rapida button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:var(--grafite);border:1px solid var(--linha);border-radius:16px;padding:13px;color:var(--marfim);font-size:15px;font-weight:700}
 .entrada-rapida button svg{width:22px;height:22px;color:var(--ouro)}
@@ -329,6 +350,7 @@ const ico = {
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   fila: '<rect x="4" y="3.5" width="16" height="6" rx="2"/><path d="M6 13.5h12M8 17.5h8"/>',
+  grafico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   balanca: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="m5 8-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/>',
 };
 const svg = (n, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico[n]}</svg>`;
@@ -353,7 +375,8 @@ async function carregar(manual, silencioso) {
     if (d.config && !d.config.pronto) { telaConfig(); return; }
     if (d.config && !localStorage.getItem(LS.nome)) { escolherQuem(); return; }
     if (!$('#main')) montar();
-    if (!est.per || (est.per !== 'ano' && !d.meses.some(x => x.mes === est.per))) est.per = d.mesAtual;
+    if (!est.per || est.mesVisto !== d.mesAtual || (est.per !== 'ano' && !d.meses.some(x => x.mes === est.per))) est.per = d.mesAtual;
+    est.mesVisto = d.mesAtual;
     render(); if (manual) toast('Atualizado com a planilha');
     if (!est.linkFeito) { est.linkFeito = true; abrirPeloLink(); }
   } catch (e) {
@@ -452,8 +475,11 @@ function render() {
   $('#olho').setAttribute('aria-pressed', est.soPct);
   $('#olho').setAttribute('aria-label', est.soPct ? 'Valores escondidos. Toque para mostrar em reais' : 'Toque para mostrar só porcentagens');
   const c = d.ciclo, anoOk = est.tela !== 'cartoes' && c;
-  $('#per').innerHTML = (anoOk ? `<button class="per ano" data-p="ano" aria-pressed="${est.per === 'ano'}">${esc(c.acumulado.rotulo || 'Ano')}</button>` : '') +
-    d.meses.map(m => `<button class="per ${m.mes > d.mesAtual ? 'fut' : ''}" data-p="${m.mes}" aria-pressed="${m.mes === est.per}">${nomeMes(m.mes)}</button>`).join('');
+  const chipMes = m => `<button class="per ${m.mes > d.mesAtual ? 'fut' : m.mes < d.mesAtual ? 'pas' : ''}" data-p="${m.mes}" aria-pressed="${m.mes === est.per}">${nomeMes(m.mes)}</button>`;
+  $('#per').innerHTML = d.meses.filter(m => m.mes >= d.mesAtual).map(chipMes).join('') +
+    (anoOk ? `<button class="per ano" data-p="ano" aria-pressed="${est.per === 'ano'}">${esc(c.acumulado.rotulo || 'Ano')}</button>` : '') +
+    d.meses.filter(m => m.mes < d.mesAtual).reverse().map(chipMes).join('');
+  const sel = $('#per').querySelector('[aria-pressed="true"]'); if (sel && est.perRolou !== est.per) { est.perRolou = est.per; $('#per').scrollLeft = Math.max(0, sel.offsetLeft - 16); }
   $('#per').querySelectorAll('.per').forEach(b => b.onclick = () => { est.per = b.dataset.p; render(); });
   const at = $('#per [aria-pressed="true"]'); if (at) at.scrollIntoView({ inline: 'center', block: 'nearest' });
   document.querySelectorAll('.aba[data-t]').forEach(b => b.dataset.t === est.tela ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -618,6 +644,7 @@ function telaMes() {
       <div style="margin-top:12px">${statusHtml(st.c, st.t)}</div></div>
     ${pd ? `<div class="cartao"><div class="sub">Cabe de despesa por dia até o fim do mês (${pd.dias} dias)</div><div class="num ${pd.c}" style="font-size:30px;font-weight:800;margin:4px 0">${brl(pd.v)}</div>${statusHtml(pd.c, pd.t)}</div>` : ''}
     ${receitasMes(k)}
+    <button type="button" class="cartao painel-cat clic" data-acao="categorias"><span>${svg('grafico', 1.8)}</span><span class="t"><b>Painel de categorias</b><small>Onde o dinheiro foi em ${nomeMes(k, true)}, comparado com o previsto e com os meses anteriores</small></span><span class="seta-d">›</span></button>
     <div class="bloco-t"><h2>Faturas que vencem</h2><span class="sub num">${brl((cm.inter || 0) + (cm.nubank || 0))}</span></div>
     <div class="cartao" style="margin-top:10px"><ul class="lista">${cartaoAtivo(0) ? linhaFatura('inter', cm.inter, d.cartoes.venc.inter, d.cartoes.limites.inter, k) : ''}${cartaoAtivo(1) ? linhaFatura('nubank', cm.nubank, d.cartoes.venc.nubank, d.cartoes.limites.nubank, k) : ''}${!cartaoAtivo(0) && !cartaoAtivo(1) ? '<li class="sub">Nenhum cartão de crédito configurado.</li>' : ''}</ul></div>
     <div class="bloco-t"><h2>Contas fixas</h2><span class="sub num">${brl(totFix)}</span></div>
@@ -626,7 +653,7 @@ function telaMes() {
       return `<li class="clic" data-fixa="${i}"><span class="marca ${pago ? 'ok' : atras ? 'neg' : ''}">${svg(pago ? 'check' : 'relogio')}</span>
         <span class="t"><b>${esc(f.nome)}</b><small>${pago ? 'Realizado em ' + dataBr(f.dataPgto) : atras ? 'A realizar · ainda não apareceu no banco (dia ' + f.dia + ')' : f.dia ? 'A realizar · vence por volta do dia ' + f.dia : piloto() ? 'A realizar · sem dia fixo' : 'A realizar · recarga quando precisar'}</small></span>
         <span class="v">${brl(pago ? f.pago : f.previsto)}${pago ? '' : '<small>previsto</small>'}</span><span class="seta-d">›</span></li>`; }).join('')}</ul></div>
-    <div class="bloco-t"><h2>Despesas por categoria</h2><span class="sub num">${brl(tot)}</span></div>
+    <div class="bloco-t"><h2>Despesas por categoria</h2><button type="button" class="link-ouro" data-acao="categorias">Painel ›</button></div>
     <div class="cartao" style="margin-top:10px">${cats.map(x => {
       const pp = x.p ? x.v / x.p * 100 : 0, cl = !x.p ? '' : pp > 100 ? 'neg' : pp > 85 ? 'risco' : 'ok', cic = mapa[x.c] || '';
       return `<div class="cat clic" data-cat="${esc(x.c)}" role="button" tabindex="0"><div class="cat-l"><b>${esc(x.c)}${cic ? `<span class="tag ${cic === 'Eu mereço' ? 'rubi' : cic === 'A classificar' ? '' : 'ouro'}">${esc(cic)}</span>` : ''}</b><span class="num">${est.soPct ? p(x.v) : brl(x.v)}</span></div>
@@ -1362,10 +1389,59 @@ function escolherQuem() {
   });
 }
 
+// ---------------- PAINEL DE CATEGORIAS (visão por categoria, separada do ciclo)
+const COR_CAT = ['#E4A73C', '#F2CF86', '#D98E5B', '#EDE6D6', '#B8862A', '#8C8478'];
+function abrirCategorias(k) {
+  const d = est.d; k = k || mesK();
+  const meses = d.meses.map(m => m.mes), i = meses.indexOf(k);
+  const g = d.gastos[k] || {}, o = d.orc[k] || {};
+  const ant = meses.slice(Math.max(0, i - 3), i).filter(m => m <= d.mesAtual && d.gastos[m]);
+  const media = c => ant.length ? ant.reduce((s, m) => s + ((d.gastos[m] || {})[c] || 0), 0) / ant.length : null;
+  const cats = Array.from(new Set([...Object.keys(g), ...Object.keys(o)])).map(c => ({ c, v: g[c] || 0, p: o[c] || 0, md: media(c) }))
+    .filter(x => x.v > 0.004 || x.p > 0).sort((a, b) => b.v - a.v || b.p - a.p);
+  const tot = cats.reduce((s, x) => s + x.v, 0), totP = cats.reduce((s, x) => s + x.p, 0);
+  const mx = Math.max(...cats.map(x => Math.max(x.v, x.p)), 1);
+  const cor = {}; cats.slice(0, 5).forEach((x, j) => { cor[x.c] = COR_CAT[j]; });
+  const corDe = c => cor[c] || COR_CAT[5];
+  const val = v => est.soPct ? (tot ? pct(v / tot) : '—') : brl0(v);
+  // evolução: até 6 meses terminando no mês escolhido; 5 maiores categorias + outras
+  const ev = meses.slice(Math.max(0, i - 5), i + 1);
+  const W = 340, H = 150, bw = W / Math.max(ev.length, 1);
+  const totM = m => Object.values(d.gastos[m] || {}).reduce((s, v) => s + Math.max(0, v), 0);
+  const mxE = Math.max(...ev.map(totM), 1);
+  const barras = ev.map((m, j) => {
+    const gm = d.gastos[m] || {}; let y = H - 18;
+    const partes = [...Object.keys(cor).map(c => [c, Math.max(0, gm[c] || 0)]), ['__', Object.entries(gm).filter(e => !cor[e[0]]).reduce((s, e) => s + Math.max(0, e[1]), 0)]];
+    const x = j * bw + bw * .2, w = bw * .6;
+    return `<g opacity="${m === k ? 1 : .55}">${partes.map(([c, v]) => { const h = v / mxE * (H - 30); y -= h; return h > 0.5 ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c === '__' ? COR_CAT[5] : cor[c]}"/>` : ''; }).join('')}
+      <text x="${x + w / 2}" y="${H - 4}" text-anchor="middle">${MES[+m.slice(5) - 1]}</text>${m > d.mesAtual ? '' : `<text x="${x + w / 2}" y="${Math.max(10, H - 22 - totM(m) / mxE * (H - 30))}" text-anchor="middle">${est.soPct ? '' : Math.round(totM(m) / 100) / 10 + 'k'}</text>`}</g>`;
+  }).join('');
+  $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Categorias</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+    <div class="dc-nav"><button type="button" id="dcA" aria-label="Mês anterior" ${i <= 0 ? 'disabled' : ''}>‹</button><b>${nomeMes(k, true)}${k > d.mesAtual ? ' (previsto)' : ''}</b><button type="button" id="dcP" aria-label="Próximo mês" ${i >= meses.length - 1 ? 'disabled' : ''}>›</button></div>
+    <div class="dc-tot"><div><span>Gasto</span><b>${est.soPct ? '100%' : brl0(tot)}</b></div><div><span>Previsto</span><b>${est.soPct ? (tot ? pct(totP / tot) : '—') : brl0(totP)}</b></div><div><span>Categorias</span><b>${cats.filter(x => x.v > 0.004).length}</b></div></div>
+    <div class="cartao" style="margin-top:0">${cats.map(x => {
+      const acima = x.p && x.v > x.p, dm = x.md != null && x.md > 0 ? (x.v - x.md) / x.md : null;
+      return `<div class="dc-cat" data-dcat="${esc(x.c)}" role="button" tabindex="0">
+        <div class="dc-l"><b><i style="background:${corDe(x.c)}"></i>${esc(x.c)}</b><span class="num">${val(x.v)}</span></div>
+        <div class="dc-trilho"><em style="width:${(x.v / mx * 100).toFixed(1)}%;background:${acima ? 'var(--rubi,#C9453B)' : corDe(x.c)}"></em>${x.p ? `<u style="left:${Math.min(99.5, x.p / mx * 100).toFixed(1)}%" title="previsto"></u>` : ''}</div>
+        <small>${tot ? (x.v / tot * 100).toFixed(0) + '% do gasto' : ''}${x.p ? ` · previsto ${est.soPct ? '' : brl0(x.p)} <span class="${acima ? 'neg' : 'ok'}">${acima ? 'passou ' + (est.soPct ? '' : brl0(x.v - x.p)) : 'dentro'}</span>` : ''}${dm != null && k <= d.mesAtual ? ` · <span class="${dm > 0.1 ? 'neg' : dm < -0.1 ? 'ok' : ''}">${dm >= 0 ? '+' : ''}${(dm * 100).toFixed(0)}% vs média</span>` : ''}</small></div>`; }).join('') || '<p class="sub">Nada lançado neste mês ainda.</p>'}</div>
+    <p class="nota">A barra mostra o gasto; o traço claro é o previsto da categoria. "Vs média" compara com os meses anteriores disponíveis. Toque numa categoria para ver as compras.</p>
+    <div class="bloco-t"><h2>Evolução</h2></div>
+    <div class="cartao" style="margin-top:10px"><svg class="graf dc-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gasto por mês, dividido pelas maiores categorias">${barras}</svg>
+      <div class="leg">${Object.keys(cor).map(c => `<span><i style="background:${cor[c]}"></i>${esc(c)}</span>`).join('')}<span><i style="background:${COR_CAT[5]}"></i>Outras</span></div></div>
+    <p class="nota">Esta visão é por categoria (mercado, moradia, lazer…). O Ciclo da Riqueza continua mostrando para onde a receita foi: padrão de vida, investimento, alavancagem e eu mereço.</p>`;
+  $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+  if (i > 0) $('#dcA').onclick = () => abrirCategorias(meses[i - 1]);
+  if (i < meses.length - 1) $('#dcP').onclick = () => abrirCategorias(meses[i + 1]);
+  $('#folha').querySelectorAll('[data-dcat]').forEach(b => b.onclick = () => extratoCategoria(b.dataset.dcat, k));
+  mostrarFolha('Categorias'); $('#folha').scrollTop = 0;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-acao="categorias"]')) abrirCategorias(); });
+
 (function iniciar() {
   try { est.d = JSON.parse(localStorage.getItem(LS.dados) || 'null'); } catch (x) { est.d = null; }
   if (!chave()) { login(); return; }
-  if (est.d && !(est.d.config && (!est.d.config.pronto || !localStorage.getItem(LS.nome)))) { est.per = est.d.mesAtual; montar(); render(); }
+  if (est.d && !(est.d.config && (!est.d.config.pronto || !localStorage.getItem(LS.nome)))) { est.per = est.d.mesAtual; est.mesVisto = est.d.mesAtual; montar(); render(); }
   carregar();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
