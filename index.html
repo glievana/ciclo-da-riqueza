@@ -250,6 +250,8 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .diagrama.prev rect{stroke-dasharray:7 5}
 .selo-prev{display:inline-block;margin:6px 2px 0;font-size:12.5px;font-weight:600;color:var(--ouro);border:1px dashed rgba(228,167,60,.6);border-radius:999px;padding:4px 10px}
 /* fila de classificação e antes de comprar */
+.grade-clic>div[role=button]{cursor:pointer;position:relative}
+.grade-clic>div[role=button]::after{content:'›';position:absolute;right:12px;top:10px;color:var(--cinza);font-size:18px}
 .link-ouro{background:none;border:0;color:var(--ouro);font-size:14px;font-weight:600;padding:4px 0}
 .painel-cat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit}
 .painel-cat>span:first-child svg{width:26px;height:26px;color:var(--ouro)}
@@ -617,12 +619,12 @@ function telaCiclo() {
     ${m.ano ? '' : atalhoMes()}
     ${prevista ? `<p class="nota">${m.ano ? 'O acumulado usa a receita prevista nos meses sem receita lançada.' : 'A receita deste mês é a prevista: nenhuma receita foi lançada como realizada ainda.'}</p>` : m.base === 'lançada + a receber' ? `<p class="nota">A receita do mês soma o que já entrou e os salários ainda a receber (previstos).</p>` : ''}
     ${(m.aClassificar || 0) > 0 ? `<button type="button" class="cartao aviso" data-acao="fila" style="width:100%;text-align:left;color:inherit"><span class="ic">${svg('info')}</span><div><b>${pct(m.pClassificar)} da receita ainda sem ciclo.</b> ${pend ? pend + ' lançamentos' : 'Alguns lançamentos'} precisam de um ciclo. <u>Classificar agora</u></div></button>` : ''}
-    ${(m.pEuMereco || 0) > (m.pInvestido || 0) ? `<div class="cartao aviso alerta"><span class="ic">${svg('alerta')}</span><div><b>O eu mereço passou do investimento.</b> O consumo de hoje vira o padrão de vida de amanhã e come a receita do mês seguinte.</div></div>` : ''}
-    <div class="grade">
-      <div><span>Custo de vida</span><b>${pct(m.pCusto)}</b><small>${est.soPct ? 'da receita' : brl0(m.padrao)}</small></div>
-      <div><span>Resultado</span><b>${pct(m.pResultado)}</b><small>${est.soPct ? 'da receita' : brl0(m.resultado)}</small></div>
-      <div><span>Investido</span><b class="${(m.pInvestido || 0) >= est.d.ciclo.meta ? 'ok' : 'neg'}">${pct(m.pInvestido)}</b><small>meta ${pct(est.d.ciclo.meta)}</small></div>
-      <div><span>Saldo livre</span><b class="${(m.pLivre || 0) < 0 ? 'neg' : ''}">${pct(m.pLivre)}</b><small>${est.soPct ? 'resultado sem destino' : brl0(m.saldoLivre)}</small></div></div>
+    ${(m.pEuMereco || 0) > (m.pInvestido || 0) ? `<div class="cartao aviso alerta clic" ${m.ano ? '' : 'data-cic="Eu mereço" role="button" tabindex="0"'}><span class="ic">${svg('alerta')}</span><div><b>O eu mereço passou do investimento.</b> O consumo de hoje vira o padrão de vida de amanhã e come a receita do mês seguinte.${m.ano ? '' : ' <u>Ver o que foi</u>'}</div></div>` : ''}
+    <div class="grade grade-clic">
+      <div ${m.ano ? '' : 'data-cic="Padrão de vida" role="button" tabindex="0"'}><span>Custo de vida</span><b>${pct(m.pCusto)}</b><small>${est.soPct ? 'da receita' : brl0(m.padrao)}</small></div>
+      <div ${m.ano ? '' : 'data-kpi="resultado" role="button" tabindex="0"'}><span>Resultado</span><b>${pct(m.pResultado)}</b><small>${est.soPct ? 'da receita' : brl0(m.resultado)}</small></div>
+      <div ${m.ano ? '' : 'data-kpi="investido" role="button" tabindex="0"'}><span>Investido</span><b class="${(m.pInvestido || 0) >= est.d.ciclo.meta ? 'ok' : 'neg'}">${pct(m.pInvestido)}</b><small>meta ${pct(est.d.ciclo.meta)}</small></div>
+      <div ${m.ano ? '' : 'data-kpi="livre" role="button" tabindex="0"'}><span>Saldo livre</span><b class="${(m.pLivre || 0) < 0 ? 'neg' : ''}">${pct(m.pLivre)}</b><small>${est.soPct ? 'resultado sem destino' : brl0(m.saldoLivre)}</small></div></div>
     <p class="nota">Só entra o que já foi realizado. Compras no cartão contam no mês da fatura.</p>`;
 }
 
@@ -732,8 +734,8 @@ function telaCartoes() {
     <div class="cartao" style="margin-top:10px"><svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Faturas por mês">${barras}</svg>
       <div class="leg">${cartaoAtivo(0) ? `<span><i style="background:#E4A73C"></i>${esc(curtoCartao(0))}</span>` : ''}${cartaoAtivo(1) ? `<span><i style="background:#F2CF86"></i>${esc(curtoCartao(1))}</span>` : ''}</div></div>
     <div class="bloco-t"><h2>Parcelas a realizar</h2><span class="sub">livres em ${d.livresEm ? nomeMes(d.livresEm, true) + '/' + d.livresEm.slice(0, 4) : '—'}</span></div>
-    <div class="cartao" style="margin-top:10px"><ul class="lista">${par.map(x => `<li><span class="t"><b>${esc(x.desc)}</b><small>${x.cartao.replace('Cartão ', '')} · faltam ${x.restantes} · última em ${x.ultima ? nomeMes(x.ultima) : '—'}</small></span>
-      <span class="v">${brl(x.valor)}<small>${brl0(x.valor * x.restantes)} no total</small></span></li>`).join('') || '<li class="sub">Nenhuma parcela em aberto.</li>'}</ul></div>`;
+    <div class="cartao" style="margin-top:10px"><ul class="lista">${par.map((x, i) => `<li class="clic" data-parc="${d.parcelas.indexOf(x)}"><span class="t"><b>${esc(x.desc)}</b><small>${x.cartao.replace('Cartão ', '')} · faltam ${x.restantes} · última em ${x.ultima ? nomeMes(x.ultima) : '—'}</small></span>
+      <span class="v">${brl(x.valor)}<small>${brl0(x.valor * x.restantes)} no total</small></span><span class="seta-d">›</span></li>`).join('') || '<li class="sub">Nenhuma parcela em aberto.</li>'}</ul></div>`;
 }
 
 // ---------------- TELA DESAFIO
@@ -1437,6 +1439,49 @@ function abrirCategorias(k) {
   mostrarFolha('Categorias'); $('#folha').scrollTop = 0;
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-acao="categorias"]')) abrirCategorias(); });
+
+// ---------------- CAIXAS DO CICLO E PARCELAS CLICÁVEIS
+function abrirKpi(qual) {
+  const d = est.d, k = mesK(), m = (d.ciclo.meses || []).find(x => x.mes === k); if (!m) return;
+  if (qual === 'investido') {
+    const itens = todosLanc().filter(x => ['Investimento', 'Alavancagem'].includes(x.ciclo) && x.comp === k);
+    abrirExtrato({ titulo: 'Investido', sub: 'Investimento e alavancagem em ' + nomeMes(k, true), itens,
+      vazio: 'Nada investido neste mês ainda. Meta: ' + pct(d.ciclo.meta) + ' da receita' + (est.soPct ? '.' : ' (' + brl(d.ciclo.meta * (m.receita || 0)) + ').'),
+      aviso: k === d.mesAtual ? '<button type="button" class="btn" data-acao="pagar" data-v="' + Math.max(0, d.ciclo.meta * (m.receita || 0) - (m.investimento || 0)).toFixed(2) + '">Lançar aporte</button>' : '' });
+  } else if (qual === 'resultado') {
+    const itens = todosLanc().filter(x => x.comp === k && x.tipo !== 'Receita' && x.ciclo && x.ciclo !== 'Padrão de vida' && x.status !== 'A realizar');
+    abrirExtrato({ titulo: 'Resultado', sub: 'Para onde foi o que sobrou do padrão de vida em ' + nomeMes(k, true), itens,
+      aviso: 'Resultado = receita − padrão de vida. Daqui sai o investimento, a alavancagem e o eu mereço; o que não tem destino é o saldo livre (' + (est.soPct ? pct(m.pLivre) : brl(m.saldoLivre)) + ').', vazio: 'Nenhum gasto fora do padrão de vida neste mês.' });
+  } else if (qual === 'livre') {
+    const falta = Math.max(0, d.ciclo.meta * (m.receita || 0) - (m.investimento || 0));
+    $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Saldo livre</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+      <div class="det-topo"><span class="sub">${nomeMes(k, true)}</span><div class="num grande-ext">${est.soPct ? pct(m.pLivre) : brl(m.saldoLivre)}</div></div>
+      <p class="nota">É o resultado do mês que ainda não tem destino: não foi investido, não foi para alavancagem nem para o eu mereço.</p>
+      ${falta > 0 && k === d.mesAtual ? `<div class="veredito risco"><b>Faltam ${est.soPct ? pct(falta / (m.receita || 1)) : brl(falta)} para a meta de ${pct(d.ciclo.meta)}</b>Investir parte do saldo livre fecha a meta do mês.</div>
+      <button type="button" class="btn" data-acao="pagar" data-v="${Math.min(falta, Math.max(0, m.saldoLivre || 0)).toFixed(2)}">Investir agora</button>` : ''}
+      <button type="button" class="btn claro" data-acao="simular">Antes de comprar: ver o impacto</button>`;
+    $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo')); mostrarFolha('Saldo livre');
+  }
+}
+function abrirParcela(i) {
+  const d = est.d, x = d.parcelas[i]; if (!x) return;
+  const chaveP = s => String(s).toUpperCase().replace(/\(.*?\)/g, '').replace(/[^A-Z]/g, '').slice(0, 10);
+  const lanc = todosLanc().filter(y => y.parcela && y.forma === x.cartao && chaveP(y.desc) === chaveP(x.desc) && Math.abs(y.valor - x.valor) < 0.02);
+  const meses = [];
+  if (x.primeira) { const [a, mm] = x.primeira.split('-').map(Number); for (let j = 0; j < x.restantes; j++) { const dt = new Date(a, mm - 1 + j, 1); meses.push(dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0')); } }
+  $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Parcelamento</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+    <div class="det-topo"><span class="sub">${esc(x.cartao)}</span><div class="dsc" style="font-size:18px;font-weight:700;margin:4px 0">${esc(x.desc)}</div><div class="num grande-ext">${brl(x.valor)} <small class="sub">por mês</small></div></div>
+    <div class="det-info"><div><span>Faltam</span><b>${x.restantes} parcela${x.restantes === 1 ? '' : 's'}</b></div><div><span>Ainda a pagar</span><b>${brl(x.valor * x.restantes)}</b></div>
+      <div><span>Última fatura</span><b>${x.ultima ? nomeMes(x.ultima, true) + '/' + x.ultima.slice(0, 4) : '—'}</b></div></div>
+    ${meses.length ? `<div class="bloco-t"><h2>Próximas faturas</h2></div><div class="cartao" style="margin-top:10px"><ul class="lista">${meses.map(mm => `<li><span class="t">${nomeMes(mm, true)}/${mm.slice(0, 4)}</span><span class="v">${brl(x.valor)}</span></li>`).join('')}</ul></div>` : ''}
+    ${lanc.length ? `<div class="bloco-t"><h2>Parcelas já lançadas</h2></div><div class="cartao" style="margin-top:10px"><ul class="lista">${lanc.map(y => itemExtrato(y)).join('')}</ul></div>` : ''}
+    <p class="nota">As parcelas futuras ficam na previsão até a fatura delas chegar. Quando o banco lança, elas aparecem no extrato da fatura.</p>`;
+  $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo')); mostrarFolha('Parcelamento'); $('#folha').scrollTop = 0;
+}
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-kpi]'); if (k) { abrirKpi(k.dataset.kpi); return; }
+  const p = e.target.closest('[data-parc]'); if (p) abrirParcela(+p.dataset.parc);
+});
 
 (function iniciar() {
   try { est.d = JSON.parse(localStorage.getItem(LS.dados) || 'null'); } catch (x) { est.d = null; }
