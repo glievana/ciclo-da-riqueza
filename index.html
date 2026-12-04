@@ -282,6 +282,11 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .fila-card{background:var(--carvao);border:1px solid var(--linha);border-radius:18px;padding:16px;margin-top:6px}
 .fila-card .vf{font-family:var(--tit);font-size:30px;font-weight:800;margin:6px 0 2px}
 .fila-card .dsc{font-size:17px;font-weight:600;word-break:break-word}
+.tipo-compra{margin-top:10px;display:inline-block;background:rgba(228,167,60,.12);color:var(--ouro);border-radius:999px;padding:6px 12px;font-size:14px}
+.tipo-compra b{color:var(--marfim)}
+.ciclos-g button.fora,.chips button.fora{border-style:dashed}
+.dicas-ciclo{list-style:none;padding:0;margin:14px 0 0;font-size:13px;color:var(--cinza);line-height:1.45}
+.dicas-ciclo li{margin-top:6px}.dicas-ciclo b{color:var(--marfim);font-weight:600}
 .fila-card .meta-l{font-size:13px;color:var(--cinza)}
 .ciclos-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .ciclos-g button{position:relative;border:1px solid var(--linha);background:var(--grafite2);border-radius:14px;padding:16px 10px;font-size:15px;font-weight:700;color:var(--marfim);min-height:64px}
@@ -558,7 +563,7 @@ function cicloPrevisto(m) {
   const d = est.d, k = m.mes, R = m.receitaPrevista || 0; if (!R) return null;
   const todos = todosLanc(), por = {};
   const soma = (c, v) => { por[c] = (por[c] || 0) + v; };
-  const doMes = todos.filter(x => x.comp === k && (x.tipo === 'Despesa' || x.tipo === 'Estorno'));
+  const doMes = todos.filter(x => x.comp === k && (x.tipo === 'Despesa' || x.tipo === 'Estorno') && x.ciclo !== FORA);
   doMes.forEach(x => soma(x.ciclo || 'A classificar', x.tipo === 'Estorno' ? -x.valor : x.valor));
   // parcelas ainda não lançadas: reparte o total da planilha pelo ciclo da compra de origem
   const totParc = m.parcelas || 0;
@@ -805,7 +810,7 @@ function abrirLanc() {
   if (!novo.resp || !respOps().includes(novo.resp)) novo.resp = localStorage.getItem(LS.resp) || respOps()[respOps().length - 1];
   const cats = novo.tipo === 'Receita' ? d.listas.receita : d.listas.despesa;
   if (!cats.includes(novo.cat)) { novo.cat = ''; novo.ciclo = novo.tipo === 'Receita' ? 'Receita' : (CICLOS_DESP.includes(novo.ciclo) ? novo.ciclo : ''); }
-  const ciclos = (d.listas.ciclos || ['Receita', 'Padrão de vida', 'Investimento', 'Alavancagem', 'Eu mereço']).filter(c => novo.tipo === 'Receita' ? c === 'Receita' : c !== 'Receita');
+  const ciclos = (d.listas.ciclos || ['Receita', 'Padrão de vida', 'Investimento', 'Alavancagem', 'Eu mereço']).filter(c => novo.tipo === 'Receita' ? (c === 'Receita' || c === FORA) : c !== 'Receita');
   const formas = d.listas.formas.filter(f => !/^Cartão/.test(f) || (piloto() && !cfgApp().pluggy && nomesCartao().indexOf(f) >= 0 && cartaoAtivo(nomesCartao().indexOf(f))));
   const seg = (nome, ops, val) => `<div class="seg" role="group" aria-label="${nome}">${ops.map(o => `<button type="button" data-g="${nome}" data-v="${esc(o)}" aria-pressed="${o === val}">${esc(nome === 'resp' ? rotResp(o) : o)}</button>`).join('')}</div>`;
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Novo lançamento</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
@@ -813,7 +818,7 @@ function abrirLanc() {
     <div class="campo"><label for="lv">Valor</label><input id="lv" class="valor-in" inputmode="decimal" placeholder="R$ 0,00" required></div>
     <div class="campo"><label for="ld">Descrição</label><input id="ld" maxlength="120" placeholder="${novo.tipo === 'Receita' ? 'Ex.: salário, freela' : 'Ex.: feira, farmácia, gás'}" required></div>
     <div class="campo"><label>Categoria</label><div class="chips" role="group" aria-label="Categoria">${cats.map(c => `<button type="button" data-g="cat" data-v="${esc(c)}" aria-pressed="${c === novo.cat}">${esc(c)}</button>`).join('')}</div></div>
-    ${novo.tipo === 'Despesa' ? `<div class="campo"><label>Ciclo</label><div class="chips ciclo" role="group" aria-label="Ciclo">${ciclos.map(c => `<button type="button" data-g="ciclo" data-v="${esc(c)}" aria-pressed="${c === novo.ciclo}">${esc(c)}</button>`).join('')}</div></div>` : ''}
+    <div class="campo"><label>Ciclo</label><div class="chips ciclo" role="group" aria-label="Ciclo">${ciclos.map(c => `<button type="button" data-g="ciclo" data-v="${esc(c)}" class="${c === FORA ? 'fora' : ''}" aria-pressed="${c === novo.ciclo}">${esc(c)}</button>`).join('')}</div><p class="nota" style="margin-top:6px">Fora do ciclo: empréstimo recebido ou pago, transferência entre contas de vocês, reembolso. Aparece no extrato, mas não conta como receita nem gasto.</p></div>
     ${respOps().length > 1 ? `<div class="campo"><label>Quem</label>${seg('resp', respOps(), novo.resp)}</div>` : ''}
     <div class="campo"><label for="lf">Como foi pago</label><select id="lf">${formas.map(f => `<option ${f === novo.forma ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
     <div class="campo" id="lpc" ${/^Cartão/.test(novo.forma || formas[0]) && novo.tipo === 'Despesa' ? '' : 'hidden'}><label for="lp">Parcelas</label><select id="lp">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => `<option value="${n}">${n === 1 ? 'À vista' : n + 'x'}</option>`).join('')}</select></div>
@@ -860,7 +865,7 @@ async function salvarLanc(e) {
   if (!(valor > 0)) { err.textContent = 'Informe o valor.'; return; }
   if (!novo.cat) { err.textContent = 'Escolha a categoria.'; return; }
   if (novo.tipo === 'Despesa' && !novo.ciclo) { err.textContent = 'Escolha o ciclo da despesa.'; return; }
-  const l = { tipo: novo.tipo, valor, desc: $('#ld').value.trim(), cat: novo.cat, ciclo: novo.tipo === 'Receita' ? 'Receita' : novo.ciclo, resp: novo.resp, forma: $('#lf').value, data: $('#lt').value };
+  const l = { tipo: novo.tipo, valor, desc: $('#ld').value.trim(), cat: novo.cat, ciclo: novo.tipo === 'Receita' ? (novo.ciclo === FORA ? FORA : 'Receita') : novo.ciclo, resp: novo.resp, forma: $('#lf').value, data: $('#lt').value };
   novo.forma = l.forma;
   const np = $('#lpc') && !$('#lpc').hidden ? +$('#lp').value || 1 : 1;
   if (np > 1) {   // parcelado no cartão: uma linha por parcela, cada uma na fatura do seu mês
@@ -892,6 +897,32 @@ document.addEventListener('click', async e => {
 
 // ---------------- FILA DE CLASSIFICAÇÃO (um toque por lançamento; o app aprende pela descrição)
 const CICLOS_DESP = ['Padrão de vida', 'Investimento', 'Alavancagem', 'Eu mereço'];
+const FORA = 'Fora do ciclo';
+const DICA_CICLO = {
+  'Padrão de vida': 'O que se repete e mantém a casa: mercado, contas, transporte, farmácia, escola.',
+  'Eu mereço': 'O que é escolha e dá para cortar: restaurante, roupa, lazer, presentes, viagens.',
+  'Investimento': 'O que vira patrimônio e rende: aporte, previdência, reserva.',
+  'Alavancagem': 'Crédito usado para comprar um ativo: consórcio, financiamento de imóvel.',
+  'Fora do ciclo': 'Não é gasto nem receita: empréstimo recebido ou pago, transferência entre contas, reembolso.',
+  'Receita': 'Dinheiro que entrou de verdade: salário, renda extra, rendimento.' };
+const TIPOS_COMPRA = [
+  [/DROGA|FARMA|RAIA|PACHECO|PANVEL|DROGASIL/, 'Farmácia'], [/CLINICA|MEDIC|ODONTO|HOSPITAL|LABORAT|EXAME|PSICO/, 'Saúde'],
+  [/RESTAUR|LANCH|PIZZ|BURGER|IFOOD|PASTEL|CHURRAS|SUSHI|CAFE|PADARIA|BAR |BOTEC|DOCERIA|SORVET/, 'Restaurante / lanche'],
+  [/MERCAD|ATACAD|SUPERM|SUPER |HORTI|ASSAI|CARREFOUR|OXXO|ACOUGUE|EMPORIO|CONVENI/, 'Mercado'],
+  [/UBER|99APP|99 |POSTO|COMBUST|SEM PARAR|ESTACION|PEDAGIO|SHELL|IPIRANGA/, 'Transporte / combustível'],
+  [/MODA|ROUPA|CALCAD|RENNER|C&A|RIACHUELO|ZARA|SHEIN|NOIVAS|GRIFE|LINGERIE/, 'Roupas e acessórios'],
+  [/COSMET|SALAO|BELEZA|BARBEAR|ESTETICA|NATURA|BOTICARIO/, 'Beleza'],
+  [/SHOPEE|MERCADOLIVRE|MERCADO LIVRE|AMAZON|MAGALU|MAGAZINE|ALIEXPRESS|TEMU/, 'Compra online'],
+  [/APPLE|NETFLIX|SPOTIFY|GLOBO|DISNEY|PRIME|YOUTUBE|HBO|DEEZER|CANVA/, 'Assinatura'],
+  [/LAVANDER|VIDRO|CONSTRU|MATERIA|LEROY|MOVEIS|CASA |UTILIDADES|ELECTROLUX/, 'Casa'],
+  [/CINEMA|INGRESSO|TICKET|SHOW|FESTPAY|PARQUE|TEATRO/, 'Lazer'],
+  [/ESCOLA|FACULD|CURSO|EDUCA|LIVRO|TAG/, 'Educação'],
+  [/^PIX|INFPAY|^MP \*|PAG\*|PG \*|ZP\*|SUMUP|STONE|CIELO/, 'Pagamento a pessoa ou maquininha'] ];
+function tipoCompra(x) {
+  if (x.cat && x.cat !== 'Outros') return x.cat;
+  const D = String(x.desc || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const t = TIPOS_COMPRA.find(([re]) => re.test(D)); return t ? t[1] : '';
+}
 const filaEnvio = [];                 // escolhas ainda não gravadas na planilha
 function filaPendentes() { return (est.d && est.d.fila && est.d.fila.itens) || []; }
 function abrirFila() {
@@ -911,14 +942,16 @@ function desenharFila() {
     $('#ffim').onclick = () => { fecharLanc(); irPara('ciclo'); };
   } else {
     const feitosAte = f.itens.filter(y => y.feito).length;
-    const ops = x.tipo === 'Receita' ? ['Receita'] : CICLOS_DESP;
+    const ops = x.tipo === 'Receita' ? ['Receita', FORA] : [...CICLOS_DESP, FORA], tipoX = tipoCompra(x);
     const sug = f.aprendido[x.chave] || x.sugestao || '';
     $('#folha').innerHTML = topo + `<div class="prog"><span>${feitosAte + 1} de ${total}</span><span>${pct(feitosAte / total)} feito</span></div>
       <div class="barra"><i style="width:${(feitosAte / total * 100).toFixed(1)}%"></i></div>
       <div class="fila-card"><div class="meta-l">${dataBr(x.data)} · ${esc(x.forma || x.cat)}</div>
         <div class="vf num">${est.soPct ? esc(x.tipo) : brl(x.valor)}</div><div class="dsc">${esc(x.desc)}</div>
-        <div class="meta-l">Categoria: ${esc(x.cat || '—')}</div></div>
-      <div class="ciclos-g" role="group" aria-label="Ciclo deste lançamento">${ops.map(c => `<button type="button" data-c="${esc(c)}" class="${c === sug ? 'sug' : ''}">${esc(c)}</button>`).join('')}</div>
+        <div class="tipo-compra">${tipoX ? 'O que parece: <b>' + esc(tipoX) + '</b>' : 'Tipo de compra não identificado pela descrição'}</div>
+        ${sug ? `<div class="meta-l" style="margin-top:6px">Compras parecidas já foram para <b>${esc(sug)}</b>.</div>` : ''}</div>
+      <div class="ciclos-g" role="group" aria-label="Ciclo deste lançamento">${ops.map(c => `<button type="button" data-c="${esc(c)}" class="${c === sug ? 'sug' : ''} ${c === FORA ? 'fora' : ''}">${esc(c)}</button>`).join('')}</div>
+      <ul class="dicas-ciclo">${ops.map(c => `<li><b>${esc(c)}:</b> ${esc(DICA_CICLO[c] || '')}</li>`).join('')}</ul>
       <div class="linha-acoes"><button class="btn claro" type="button" id="fpular">Pular</button>
         ${sugs.length > 1 ? `<button class="btn" type="button" id="ftodas">Aceitar ${sugs.length} sugestões</button>` : ''}</div>
       <p class="nota">Toque no ciclo. Descrições iguais recebem a mesma sugestão das próximas vezes.</p>`;
@@ -1096,7 +1129,7 @@ function pagueSe() {
   const d = est.d, c = d.ciclo; if (!c) return null;
   const m = c.meses.find(x => x.mes === d.mesAtual); if (!m || !m.receita) return null;
   const agora = agoraPlanilha();
-  const reais = (d.receitas || []).filter(r => r.comp === d.mesAtual && !r.prev && r.status === 'Realizado');
+  const reais = (d.receitas || []).filter(r => r.comp === d.mesAtual && !r.prev && r.status === 'Realizado' && (acharLanc(r.linha) || {}).ciclo !== FORA);
   const recente = reais.filter(r => { const dt = new Date(+r.data.slice(0, 4), +r.data.slice(5, 7) - 1, +r.data.slice(8, 10)); return (agora - dt) / 864e5 <= 5; });
   if (!recente.length) return null;
   const entrou = reais.reduce((s, r) => s + r.valor, 0);
@@ -1126,7 +1159,7 @@ document.addEventListener('click', e => {
 
 // ---------------- EXTRATO E DETALHE (tudo clicável e editável, sem precisar abrir o banco)
 const ORIGEM = { banco: 'Veio do banco pela Pluggy', manual: 'Lançado à mão', previsto: 'Previsto: ainda não entrou', confirmado: 'Confirmado no app' };
-const tagCiclo = c => c ? `<span class="tag ${c === 'Eu mereço' ? 'rubi' : c === 'A classificar' ? '' : 'ouro'}">${esc(c)}</span>` : '';
+const tagCiclo = c => c ? `<span class="tag ${c === 'Eu mereço' ? 'rubi' : c === 'A classificar' || c === FORA ? '' : 'ouro'}">${esc(c)}</span>` : '';
 function todosLanc() {
   const d = est.d; if (d.extrato) return d.extrato;
   const vistos = new Set(), out = [];
@@ -1199,7 +1232,7 @@ function abrirDetalhe(linha) {
   if (volta) volta.rolagem = $('#folha').scrollTop;
   const rec = x.tipo === 'Receita', doBanco = x.origem === 'banco', prev = x.origem === 'previsto';
   const cats = rec ? d.listas.receita : d.listas.despesa;
-  const ciclos = rec ? ['Receita'] : CICLOS_DESP;
+  const ciclos = rec ? ['Receita', FORA] : [...CICLOS_DESP, FORA];
   const formas = d.listas.formas;
   const ed = { ciclo: x.escolha && x.escolha !== 'A classificar' ? x.escolha : x.ciclo, resp: x.resp };
   const valorBr = v => 'R$ ' + (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
@@ -1213,7 +1246,7 @@ function abrirDetalhe(linha) {
     ${prev ? '<p class="nota" style="margin-top:4px">A descrição do previsto fica fixa: é por ela que o app troca pelo salário real quando cai.</p>' : ''}
     <div class="campo"><label for="dt">Data</label><input id="dt" type="date" value="${x.data}"></div>
     <div class="campo"><label for="dc">Categoria</label><select id="dc">${cats.map(c => `<option ${c === x.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}${cats.includes(x.cat) ? '' : `<option selected>${esc(x.cat)}</option>`}</select></div>
-    ${rec ? '' : `<div class="campo"><label>Ciclo</label><div class="chips ciclo" role="group" aria-label="Ciclo">${ciclos.map(c => `<button type="button" data-g="ciclo" data-v="${esc(c)}" aria-pressed="${c === ed.ciclo}">${esc(c)}</button>`).join('')}</div></div>`}
+    <div class="campo"><label>Ciclo</label><div class="chips ciclo" role="group" aria-label="Ciclo">${ciclos.map(c => `<button type="button" data-g="ciclo" data-v="${esc(c)}" class="${c === FORA ? 'fora' : ''}" aria-pressed="${c === ed.ciclo}">${esc(c)}</button>`).join('')}</div><p class="nota" style="margin-top:6px">Fora do ciclo: empréstimo recebido ou pago, transferência entre contas de vocês, reembolso. Aparece no extrato, mas não conta como receita nem gasto.</p></div>
     <div class="campo"><label>Quem</label><div class="seg" role="group" aria-label="Quem">${(piloto() ? respOps() : d.listas.resp).map(o => `<button type="button" data-g="resp" data-v="${esc(o)}" aria-pressed="${o === x.resp}">${esc(rotResp(o))}</button>`).join('')}</div></div>
     <div class="campo"><label for="df">De onde saiu</label><select id="df" ${doBanco ? 'disabled' : ''}>${formas.map(f => `<option ${f === x.forma ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
     <div class="det-info">
@@ -1236,7 +1269,7 @@ function abrirDetalhe(linha) {
     if (!prev && $('#dd').value.trim() !== x.desc) campos.desc = $('#dd').value.trim();
     if ($('#dt').value && $('#dt').value !== x.data) campos.data = $('#dt').value;
     if ($('#dc').value !== x.cat) campos.cat = $('#dc').value;
-    if (!rec && ed.ciclo && ed.ciclo !== x.ciclo && ed.ciclo !== x.escolha) campos.ciclo = ed.ciclo;
+    if (ed.ciclo && ed.ciclo !== x.ciclo && ed.ciclo !== x.escolha) campos.ciclo = ed.ciclo;
     if (ed.resp !== x.resp) campos.resp = ed.resp;
     if (!doBanco && $('#df').value !== x.forma) campos.forma = $('#df').value;
     if (!Object.keys(campos).length) { if (volta) abrirExtrato(volta); else fecharLanc(); return; }
@@ -1449,7 +1482,7 @@ function abrirKpi(qual) {
       vazio: 'Nada investido neste mês ainda. Meta: ' + pct(d.ciclo.meta) + ' da receita' + (est.soPct ? '.' : ' (' + brl(d.ciclo.meta * (m.receita || 0)) + ').'),
       aviso: k === d.mesAtual ? '<button type="button" class="btn" data-acao="pagar" data-v="' + Math.max(0, d.ciclo.meta * (m.receita || 0) - (m.investimento || 0)).toFixed(2) + '">Lançar aporte</button>' : '' });
   } else if (qual === 'resultado') {
-    const itens = todosLanc().filter(x => x.comp === k && x.tipo !== 'Receita' && x.ciclo && x.ciclo !== 'Padrão de vida' && x.status !== 'A realizar');
+    const itens = todosLanc().filter(x => x.comp === k && x.tipo !== 'Receita' && x.ciclo && x.ciclo !== 'Padrão de vida' && x.ciclo !== FORA && x.status !== 'A realizar');
     abrirExtrato({ titulo: 'Resultado', sub: 'Para onde foi o que sobrou do padrão de vida em ' + nomeMes(k, true), itens,
       aviso: 'Resultado = receita − padrão de vida. Daqui sai o investimento, a alavancagem e o eu mereço; o que não tem destino é o saldo livre (' + (est.soPct ? pct(m.pLivre) : brl(m.saldoLivre)) + ').', vazio: 'Nenhum gasto fora do padrão de vida neste mês.' });
   } else if (qual === 'livre') {
