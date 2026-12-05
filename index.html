@@ -263,6 +263,9 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .dc-tot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
 .dc-tot div{background:var(--carvao);border:1px solid var(--linha);border-radius:12px;padding:10px}
 .dc-tot span{display:block;font-size:12px;color:var(--cinza)}.dc-tot b{font-size:16px}
+.cc-cats h3{margin:0 0 10px}.cc-barra{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-bottom:6px;background:var(--carvao)}.cc-barra i{display:block;height:100%}
+.dc-cat.apagado{opacity:.4}.cc-filtro{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 0;font-size:14px;color:var(--cinza)}
+.cc-filtro button{background:none;border:1px solid var(--linha);color:var(--ouro);border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}
 .dc-cat{padding:11px 0;border-top:1px solid var(--linha);cursor:pointer}
 .dc-cat:first-child{border-top:0}
 .dc-l{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -1176,8 +1179,9 @@ function itemExtrato(x, mostraForma) {
 // lista estilo extrato do banco: agrupada por dia, com o peso de cada ciclo no topo
 function abrirExtrato(cfg) {
   est.pilha = cfg;
-  const itens = cfg.itens.slice().sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : b.linha - a.linha);
-  const total = itens.reduce((s, x) => s + (x.tipo === 'Estorno' ? -x.valor : x.valor), 0);
+  const painel = cfg.porCat ? painelCatCiclo(cfg) : '';
+  const itens = cfg.itens.filter(x => !cfg.filtro || (x.cat || 'Sem categoria') === cfg.filtro).slice().sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : b.linha - a.linha);
+  const total = (cfg.filtro ? cfg.itens : itens).reduce((s, x) => s + (x.tipo === 'Estorno' ? -x.valor : x.valor), 0);
   const porCiclo = {};
   itens.filter(x => x.tipo !== 'Receita').forEach(x => { const c = x.ciclo || 'A classificar'; porCiclo[c] = (porCiclo[c] || 0) + (x.tipo === 'Estorno' ? -x.valor : x.valor); });
   const ciclos = Object.entries(porCiclo).filter(e => Math.abs(e[1]) > 0.004).sort((a, b) => b[1] - a[1]);
@@ -1188,13 +1192,35 @@ function abrirExtrato(cfg) {
     corpo += itemExtrato(x, formas.size > 1);
   });
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>${esc(cfg.titulo)}</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
-    <div class="ext-topo"><div><span class="sub">${esc(cfg.sub || '')}</span><div class="num grande-ext">${brl(total)}</div><span class="sub">${itens.length} lançamento${itens.length === 1 ? '' : 's'}</span></div></div>
-    ${ciclos.length && total > 0 ? `<div class="ext-ciclos">${ciclos.map(([c, v]) => `<div><span>${esc(c)}</span><b class="${c === 'Eu mereço' ? 'neg' : c === 'A classificar' ? '' : 'ouro'}">${pct(v / total)}</b><small>${est.soPct ? '' : brl0(v)}</small></div>`).join('')}</div>` : ''}
+    <div class="ext-topo"><div><span class="sub">${esc(cfg.sub || '')}</span><div class="num grande-ext">${brl(total)}</div><span class="sub">${cfg.itens.length} lançamento${cfg.itens.length === 1 ? '' : 's'}${cfg.receita && total > 0 ? ' · ' + pct(total / cfg.receita) + ' da receita' : ''}</span></div></div>
+    ${painel}
+    ${cfg.filtro ? `<div class="cc-filtro"><span>Mostrando só <b>${esc(cfg.filtro)}</b></span><button type="button" id="ccTodas">Ver todas</button></div>` : ''}
+    ${!cfg.porCat && ciclos.length && total > 0 ? `<div class="ext-ciclos">${ciclos.map(([c, v]) => `<div><span>${esc(c)}</span><b class="${c === 'Eu mereço' ? 'neg' : c === 'A classificar' ? '' : 'ouro'}">${pct(v / total)}</b><small>${est.soPct ? '' : brl0(v)}</small></div>`).join('')}</div>` : ''}
     ${cfg.aviso ? `<p class="nota">${cfg.aviso}</p>` : ''}
     <ul class="lista extrato">${corpo || `<li class="sub">${esc(cfg.vazio || 'Nenhum lançamento.')}</li>`}</ul>
     <p class="nota">Toque em um lançamento para ver tudo e corrigir.</p>`;
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+  $('#folha').querySelectorAll('[data-cccat]').forEach(b => b.onclick = () => { cfg.filtro = cfg.filtro === b.dataset.cccat ? '' : b.dataset.cccat; cfg.rolagem = $('#folha').scrollTop; abrirExtrato(cfg); });
+  const tb = $('#ccTodas'); if (tb) tb.onclick = () => { cfg.filtro = ''; cfg.rolagem = $('#folha').scrollTop; abrirExtrato(cfg); };
   mostrarFolha(cfg.titulo); $('#folha').scrollTop = cfg.rolagem || 0;
+}
+// categorias dentro de uma caixa do ciclo (eu mereço, padrão de vida…)
+function painelCatCiclo(cfg) {
+  const por = {};
+  cfg.itens.filter(x => x.tipo !== 'Receita').forEach(x => { const c = x.cat || 'Sem categoria'; const v = x.tipo === 'Estorno' ? -x.valor : x.valor;
+    por[c] = por[c] || { v: 0, n: 0 }; por[c].v += v; por[c].n++; });
+  const cats = Object.entries(por).filter(e => e[1].v > 0.004).sort((a, b) => b[1].v - a[1].v);
+  if (!cats.length) return '';
+  const tot = cats.reduce((s, e) => s + e[1].v, 0), mx = cats[0][1].v;
+  const cor = c => COR_CAT[Math.min(cats.findIndex(e => e[0] === c), 5)];
+  const R = cfg.receita || 0;
+  return `<div class="cartao cc-cats"><h3>Categorias em ${esc(cfg.ciclo || cfg.titulo)}</h3>
+    <div class="cc-barra" aria-hidden="true">${cats.map(([c, o]) => `<i style="width:${(o.v / tot * 100).toFixed(2)}%;background:${cor(c)}"></i>`).join('')}</div>
+    ${cats.map(([c, o]) => `<div class="dc-cat${cfg.filtro && cfg.filtro !== c ? ' apagado' : ''}" data-cccat="${esc(c)}" role="button" tabindex="0">
+      <div class="dc-l"><b><i style="background:${cor(c)}"></i>${esc(c)}</b><span class="num">${pct(o.v / tot)}</span></div>
+      <div class="dc-trilho"><em style="width:${(o.v / mx * 100).toFixed(1)}%;background:${cor(c)}"></em></div>
+      <small>${est.soPct ? '' : brl0(o.v) + ' · '}${o.n} lançamento${o.n === 1 ? '' : 's'}${R ? ' · ' + pct(o.v / R) + ' da receita' : ''}</small></div>`).join('')}
+    <p class="nota" style="margin:8px 0 0">A porcentagem grande é a fatia dentro de ${esc(cfg.ciclo || cfg.titulo)}. Toque numa categoria para ver só as compras dela.</p></div>`;
 }
 function dataLonga(s) {
   if (!s) return 'Sem data';
@@ -1214,7 +1240,9 @@ function extratoCategoria(cat, k) {
 function extratoCiclo(ciclo, k) {
   const fut = k > est.d.mesAtual;
   const itens = todosLanc().filter(x => x.ciclo === ciclo && x.comp === k && (fut || x.status !== 'A realizar'));
+  const mc = cicloPer();
   abrirExtrato({ titulo: ciclo, sub: (fut ? 'Já comprometido em ' : 'Realizado em ') + nomeMes(k, true), itens, vazio: 'Nada lançado neste ciclo para o mês.',
+    porCat: true, receita: mc && mc.mes === k ? mc.receita : 0, ciclo,
     aviso: fut ? 'Parcelas dos cartões que ainda não viraram lançamento entram no total do ciclo, mas só aparecem aqui quando a fatura abre.' : '' });
 }
 function extratoFixa(i, k) {
