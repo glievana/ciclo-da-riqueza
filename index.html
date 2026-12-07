@@ -895,6 +895,10 @@ function cicloPrevisto(m) {
     });
     if (tp > 0) Object.entries(pesos).forEach(([c, v]) => soma(c, totParc * v / tp)); else soma('A classificar', totParc);
   }
+  // contas fixas do mês que ainda não viraram lançamento: já estão assumidas
+  const cp0 = (d.listas && d.listas.cicloPadrao) || {};
+  (d.fixas && d.fixas[k] || []).forEach(f => { if (f.pago > 0 || (f.linhas && f.linhas.length) || !(f.previsto > 0)) return;
+    const c = cp0[f.cat]; soma(c && c !== 'Receita' && c !== FORA ? c : 'Padrão de vida', f.previsto); });
   const padrao = por['Padrão de vida'] || 0, eu = por['Eu mereço'] || 0, alav = por['Alavancagem'] || 0, inv = por['Investimento'] || 0, aclass = por['A classificar'] || 0;
   const total = padrao + eu + alav + inv + aclass, livre = R - total;
   return { mes: k, previsto: true, receita: R, padrao, euMereco: eu, alavancagem: alav, investimento: inv, aClassificar: aclass,
@@ -1002,7 +1006,7 @@ function telaCiclo() {
           <div class="leg bc-leg">${segs.map(x => `<span><i style="background:${x[2]}"></i>${x[0]} ${pct(x[1] / cp.receita)}</span>`).join('')}<span><i style="background:var(--linha)"></i>Ainda livre ${pct(cp.pLivre)}</span></div></div>
         ${est.cicloAberto ? diagrama(cp) : ''}
         <div class="cartao"><h3>O que já está assumido</h3>
-          <p class="sub" style="margin:2px 0 6px">Receita prevista ${est.soPct ? '' : brl0(cp.receita) + ' '}· compras já lançadas e parcelas dos cartões</p>
+          <p class="sub" style="margin:2px 0 6px">Receita prevista ${est.soPct ? '' : brl0(cp.receita) + ' '}· contas fixas, compras já lançadas e parcelas dos cartões</p>
           <ul class="lista">${linha('Padrão de vida', cp.padrao, 'neg', 'Padrão de vida')}${cp.euMereco ? linha('Eu mereço', cp.euMereco, 'neg', 'Eu mereço') : ''}${cp.alavancagem ? linha('Alavancagem', cp.alavancagem, 'ouro', 'Alavancagem') : ''}${cp.investimento ? linha('Investimento', cp.investimento, 'ok', 'Investimento') : ''}${cp.aClassificar > 0.5 ? linha('A classificar', cp.aClassificar, '', '') : ''}
             <li><span class="t"><b>Ainda livre</b><small>mercado, combustível, imprevistos e o investimento</small></span><span class="v ${cp.livre < 0 ? 'neg' : 'ok'}">${pct(cp.pLivre)}<small>${est.soPct ? '' : brl0(cp.livre)}</small></span></li></ul></div>
         <div class="cartao aviso ${cabe ? '' : 'alerta'}"><span class="ic">${svg(cabe ? 'info' : 'alerta')}</span><div><b>${cabe ? 'A meta de ' + pct(cp.meta) + ' cabe no que está livre.' : 'A meta de ' + pct(cp.meta) + ' não cabe no que está livre.'}</b>
