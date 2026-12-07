@@ -619,6 +619,7 @@ const ico = {
   relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   fila: '<rect x="4" y="3.5" width="16" height="6" rx="2"/><path d="M6 13.5h12M8 17.5h8"/>',
   grafico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  importar: '<path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/>',
   camera: '<rect x="3" y="6.5" width="18" height="13.5" rx="3"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
@@ -1706,11 +1707,13 @@ function entradaRapida(semFila) {
   if (semFila) return `<div class="entrada-rapida">
     <button type="button" data-acao="simular">${svg('balanca', 1.8)}Antes de comprar<small>o impacto no ciclo</small></button>
     <button type="button" data-acao="categorias">${svg('grafico', 1.8)}Categorias<small>onde o dinheiro foi</small></button>
-    ${iaOn() ? `<button type="button" data-acao="perguntar" class="perguntar">${svg('chat', 1.8)}<span>Perguntar ao Ciclo<small>"quanto gastamos de delivery este ano?"</small></span></button>` : ''}</div>`;
+    ${iaOn() ? `<button type="button" data-acao="perguntar" class="perguntar">${svg('chat', 1.8)}<span>Perguntar ao Ciclo<small>"quanto gastamos de delivery este ano?"</small></span></button>` : ''}
+    <button type="button" data-acao="importar" class="perguntar">${svg('importar', 1.8)}<span>Importar extrato<small>arquivo OFX ou CSV do app do banco</small></span></button></div>`;
   return `<div class="entrada-rapida">
     <button type="button" data-acao="simular">${svg('balanca', 1.8)}Antes de comprar<small>o impacto no ciclo</small></button>
     <button type="button" data-acao="fila" class="${n ? 'pend' : ''}">${svg('fila', 1.8)}${n ? `<span><b>${n}</b> sem ciclo</span>` : 'Classificar'}<small>${n ? 'resolver em 1 toque cada' : 'tudo classificado'}</small></button>
-    ${iaOn() ? `<button type="button" data-acao="perguntar" class="perguntar">${svg('chat', 1.8)}<span>Perguntar ao Ciclo<small>"quanto gastamos de delivery este ano?"</small></span></button>` : ''}</div>`;
+    ${iaOn() ? `<button type="button" data-acao="perguntar" class="perguntar">${svg('chat', 1.8)}<span>Perguntar ao Ciclo<small>"quanto gastamos de delivery este ano?"</small></span></button>` : ''}
+    <button type="button" data-acao="importar" class="perguntar">${svg('importar', 1.8)}<span>Importar extrato<small>arquivo OFX ou CSV do app do banco</small></span></button></div>`;
 }
 
 // ---------------- PERGUNTAR AO CICLO (IA responde sobre os números do próprio usuário)
