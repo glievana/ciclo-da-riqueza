@@ -2024,7 +2024,7 @@ document.addEventListener('click', e => {
 });
 
 // ---------------- PRIMEIRA CONFIGURAÇÃO (planilha nova de piloto)
-const CR_SUG_FIXAS = [['Aluguel', 'Moradia'], ['Condomínio', 'Moradia'], ['Financiamento', 'Moradia'], ['Luz', 'Contas da casa'], ['Água', 'Contas da casa'], ['Internet', 'Contas da casa'], ['Celular', 'Contas da casa'], ['Escola/Faculdade', 'Educação'], ['Plano de saúde', 'Farmácia/Saúde']];
+const CR_SUG_FIXAS = [['Aluguel', 'Moradia'], ['Condomínio', 'Moradia'], ['Financiamento do imóvel', 'Moradia'], ['Luz', 'Contas da casa'], ['Água', 'Contas da casa'], ['Gás', 'Contas da casa'], ['Internet', 'Contas da casa'], ['Celular', 'Contas da casa'], ['Financiamento do carro', 'Carro'], ['Aluguel de carro', 'Carro'], ['Seguro do carro', 'Carro'], ['Consórcio', 'Empréstimos'], ['Empréstimo', 'Empréstimos'], ['Escola/Faculdade', 'Educação'], ['Curso', 'Educação'], ['Plano de saúde', 'Farmácia/Saúde'], ['Academia', 'Farmácia/Saúde'], ['Streaming', 'Assinaturas'], ['Diarista', 'Casa/Utilidades'], ['Pet', 'Pets']];
 const moedaTxt = v => v ? 'R$ ' + (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '';
 const moedaNum = t => +(String(t || '').replace(/\D/g, '')) / 100;
 function mascaraMoeda(el) { el.oninput = e => { const n = e.target.value.replace(/\D/g, ''); e.target.value = n ? 'R$ ' + (+n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; }; }
@@ -2069,7 +2069,7 @@ function telaConfig(editar) {
       <div class="seg" role="group" aria-label="Quantos cartões" id="cqtd">${[0, 1, 2].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === nCart}">${n === 0 ? 'Nenhum' : n === 1 ? '1 cartão' : '2 cartões'}</button>`).join('')}</div>
       ${blocoCartao(0)}${blocoCartao(1)}
       <h2 class="cfg-h2">4. Contas fixas do mês</h2>
-      <p class="nota">Aluguel, condomínio, luz, internet… O app mostra o que já foi pago e o que falta.</p>
+      <p class="nota">Tudo que se repete todo mês: aluguel, condomínio, luz, financiamento ou aluguel de carro, consórcio, escola… Toque para adicionar ou use "Adicionar outra conta" para qualquer outra. O app mostra o que já foi pago e o que falta.</p>
       <div class="chips" id="csug">${CR_SUG_FIXAS.map(([n, ct]) => `<button type="button" data-n="${esc(n)}" data-c="${esc(ct)}">+ ${esc(n)}</button>`).join('')}</div>
       <div id="cfixas">${fx.map(linhaFixa).join('')}</div>
       <button type="button" class="btn claro" id="cmais" style="margin-top:10px">Adicionar outra conta</button>
