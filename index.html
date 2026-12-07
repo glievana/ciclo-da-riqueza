@@ -199,6 +199,11 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .btn:disabled{opacity:.5}
 .btn.claro{background:transparent;color:var(--marfim);border:1px solid var(--linha);margin-top:10px}
 .erro{color:var(--rubi2);font-size:14px;margin-top:10px;min-height:1em}
+.conta h1{font-size:34px}.conta-t{font-size:20px;margin:18px 0 2px}.convite-faixa{background:var(--grafite);border:1px solid var(--ouro);border-radius:14px;padding:12px 14px;color:var(--marfim)!important}
+.btn.google{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f}
+.ou{display:flex;align-items:center;gap:10px;margin:16px 0 0;color:var(--cinza);font-size:13px}.ou::before,.ou::after{content:'';flex:1;height:1px;background:var(--linha)}
+.aceite{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px;color:var(--cinza);line-height:1.4}.aceite input{width:20px!important;height:20px;margin:1px 0 0!important;flex:none;accent-color:var(--ouro)}
+.aceite a{color:var(--ouro)}.conta-troca{margin-top:14px;font-size:14px}.conta .nota{margin-top:18px}
 .toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-b));transform:translate(-50%,20px);background:var(--marfim);color:var(--carvao);padding:12px 18px;border-radius:14px;font-size:14px;opacity:0;transition:.25s;z-index:20;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
@@ -381,6 +386,191 @@ const DEMO = /[?&]demo/.test(location.search);
 const LS = DEMO ? { k: 'crd_chave', nome: 'crd_nome', resp: 'crd_resp', dados: 'crd_dados', pct: 'cr_so_pct', cen: 'crd_cen' }
   : { k: 'cr_chave', nome: 'cr_nome', resp: 'cr_resp', dados: 'cr_dados', pct: 'cr_so_pct' };
 // IA: endereço da função no Supabase e chave pública (anon). Vazio = IA desligada e botões escondidos.
+// ================================================================ CONTA PRÓPRIA (Supabase Auth: e-mail e senha ou Google)
+// Vazio = login antigo da planilha. Para testar antes de publicar: ?conta=<url do projeto>&contak=<chave anon>; ?conta=off desliga.
+const CONTA_URL_PADRAO = '', CONTA_ANON_PADRAO = '';
+const TERMOS_VERSAO = '0.9';   // sobe quando o Alcionei aprovar (1.0): quem aceitou a versão antiga aceita de novo
+(function configurarContaPeloLink() {
+  try {
+    const q = new URLSearchParams(location.search), u = q.get('conta'), k = q.get('contak'), cv = q.get('convite');
+    if (u === 'off') { localStorage.setItem('cr_conta_off', '1'); }
+    else if (u && k && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(u)) { localStorage.setItem('cr_conta_url', u); localStorage.setItem('cr_conta_anon', k); localStorage.removeItem('cr_conta_off'); }
+    if (cv && /^[A-Za-z0-9]{6,20}$/.test(cv)) localStorage.setItem('cr_convite', cv.toUpperCase());
+    if (u || cv) { q.delete('conta'); q.delete('contak'); q.delete('convite'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
+  } catch (x) {}
+})();
+const contaUrl = () => { try { return localStorage.getItem('cr_conta_off') ? '' : (localStorage.getItem('cr_conta_url') || CONTA_URL_PADRAO); } catch (x) { return ''; } };
+const contaAnon = () => { try { return localStorage.getItem('cr_conta_anon') || CONTA_ANON_PADRAO; } catch (x) { return ''; } };
+const contaOn = () => !DEMO && !!(contaUrl() && contaAnon());
+let sbCli = null;
+function supa() {
+  if (sbCli) return Promise.resolve(sbCli);
+  return new Promise((ok, erro) => {
+    const fim = () => { try { sbCli = window.supabase.createClient(contaUrl(), contaAnon(), { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } }); ok(sbCli); } catch (x) { erro(x); } };
+    if (window.supabase) return fim();
+    const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; sc.onload = fim; sc.onerror = () => erro(new Error('Sem conexão'));
+    document.head.appendChild(sc);
+  });
+}
+const conviteGuardado = () => { try { return localStorage.getItem('cr_convite') || ''; } catch (x) { return ''; } };
+function msgAuth(e) {
+  const m = String((e && e.message) || e || '');
+  if (/invalid login|invalid credentials/i.test(m)) return 'E-mail ou senha não conferem.';
+  if (/not confirmed/i.test(m)) return 'Falta confirmar o e-mail: abra o link que enviamos.';
+  if (/already registered|already exists/i.test(m)) return 'Este e-mail já tem conta. Toque em Entrar.';
+  if (/password/i.test(m) && /6|8|characters|weak/i.test(m)) return 'Use uma senha com pelo menos 8 caracteres.';
+  if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere um minuto e tente de novo.';
+  if (/fetch|network|conex/i.test(m)) return 'Sem conexão. Tente de novo.';
+  return m || 'Não deu certo. Tente de novo.';
+}
+// Tela de entrada: criar conta, entrar, esqueci a senha. O convite do parceiro aparece no topo.
+async function telaConta(modo, aviso) {
+  modo = modo || (localStorage.getItem('cr_ja_entrou') ? 'entrar' : 'criar');
+  const cv = conviteGuardado(); let quem = '';
+  if (cv) { try { const c = await supa(); const r = await c.rpc('ver_convite', { p_codigo: cv }); if (r.data && r.data.ok) quem = r.data.quem || 'Seu parceiro(a)'; } catch (x) {} }
+  const titulo = { criar: 'Criar sua conta', entrar: 'Entrar', esqueci: 'Recuperar a senha' }[modo];
+  $('#raiz').innerHTML = `<section class="entrada conta">
+    <img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1>
+    ${quem ? `<p class="convite-faixa"><b>${esc(quem)}</b> convidou você para cuidarem do dinheiro juntos.</p>` : `<p>Para onde vai a sua receita: padrão de vida, investimento ou consumo. Use sozinho ou em casal.</p>`}
+    <h2 class="conta-t">${titulo}</h2>
+    ${modo !== 'esqueci' ? `<button type="button" class="btn google" id="cgoogle"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.6-.2-2.3H12v4.4h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1-3.7 1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>Continuar com Google</button>
+      <div class="ou"><span>ou com e-mail</span></div>` : ''}
+    <form id="fc" autocomplete="on" novalidate>
+      ${modo === 'criar' ? `<input id="cnome" name="name" autocomplete="given-name" placeholder="Seu nome" aria-label="Seu nome" maxlength="30" required>` : ''}
+      <input id="cemail" name="email" type="email" autocomplete="email" inputmode="email" placeholder="E-mail" aria-label="E-mail" required>
+      ${modo !== 'esqueci' ? `<input id="csenha" name="password" type="password" autocomplete="${modo === 'criar' ? 'new-password' : 'current-password'}" placeholder="${modo === 'criar' ? 'Senha (mínimo 8 caracteres)' : 'Senha'}" aria-label="Senha" minlength="8" required>` : ''}
+      ${modo === 'criar' ? `<label class="aceite"><input type="checkbox" id="caceite"> <span>Li e aceito o <a href="termos.html#${cv ? 'termo-parceiro' : 'termo-individual'}" target="_blank" rel="noopener">${cv ? 'Termo de Adesão do Parceiro' : 'Termo do Piloto'}</a> e o <a href="termos.html#aviso-privacidade" target="_blank" rel="noopener">Aviso de Privacidade</a>.</span></label>` : ''}
+      <button class="btn" type="submit" id="cbtn">${{ criar: 'Criar conta', entrar: 'Entrar', esqueci: 'Enviar link para trocar a senha' }[modo]}</button>
+      <p class="erro" id="cerr" role="alert">${aviso ? esc(aviso) : ''}</p>
+    </form>
+    <p class="conta-troca">${modo === 'criar' ? 'Já tem conta? <button type="button" class="link-ouro" data-m="entrar">Entrar</button>'
+      : modo === 'entrar' ? 'Ainda não tem conta? <button type="button" class="link-ouro" data-m="criar">Criar conta</button> · <button type="button" class="link-ouro" data-m="esqueci">Esqueci a senha</button>'
+      : '<button type="button" class="link-ouro" data-m="entrar">Voltar para Entrar</button>'}</p>
+    <p class="nota">Piloto gratuito. App educativo: não recomenda investimentos.</p></section>`;
+  $('#raiz').querySelectorAll('[data-m]').forEach(b => b.onclick = () => telaConta(b.dataset.m));
+  const err = $('#cerr'), btn = $('#cbtn');
+  if ($('#cgoogle')) $('#cgoogle').onclick = async () => {
+    try { const c = await supa(); localStorage.setItem('cr_ja_entrou', '1');
+      const r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); if (r.error) throw r.error;
+    } catch (x) { err.textContent = msgAuth(x); }
+  };
+  $('#fc').onsubmit = async e => {
+    e.preventDefault(); err.textContent = '';
+    const email = $('#cemail').value.trim(), senha = $('#csenha') ? $('#csenha').value : '', nome = $('#cnome') ? $('#cnome').value.trim() : '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = 'Confira o e-mail.'; return; }
+    if (modo === 'criar' && !nome) { err.textContent = 'Diga como podemos te chamar.'; return; }
+    if (modo !== 'esqueci' && senha.length < 8) { err.textContent = 'A senha precisa ter pelo menos 8 caracteres.'; return; }
+    if (modo === 'criar' && !$('#caceite').checked) { err.textContent = 'Para criar a conta, marque que aceita os termos.'; return; }
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = 'Aguarde…';
+    try {
+      const c = await supa(), volta = location.origin + location.pathname;
+      if (modo === 'esqueci') {
+        const r = await c.auth.resetPasswordForEmail(email, { redirectTo: volta }); if (r.error) throw r.error;
+        btn.textContent = 'Link enviado'; err.textContent = ''; $('#fc').insertAdjacentHTML('beforeend', '<p class="nota">Se houver uma conta com esse e-mail, chega um link em alguns minutos. Veja também o spam.</p>'); return;
+      }
+      if (modo === 'criar') {
+        const r = await c.auth.signUp({ email, password: senha, options: { emailRedirectTo: volta, data: { nome, termos: TERMOS_VERSAO } } }); if (r.error) throw r.error;
+        localStorage.setItem('cr_ja_entrou', '1'); localStorage.setItem('cr_aceite_pend', TERMOS_VERSAO);
+        if (!r.data.session) { $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Confirme seu e-mail</h1>
+          <p>Enviamos um link para <b>${esc(email)}</b>. Abra o e-mail neste celular e toque no link para entrar. Veja também o spam.</p>
+          <button class="btn claro" type="button" id="cvolta">Já confirmei: entrar</button></section>`; $('#cvolta').onclick = () => telaConta('entrar'); return; }
+      } else {
+        const r = await c.auth.signInWithPassword({ email, password: senha }); if (r.error) throw r.error;
+        localStorage.setItem('cr_ja_entrou', '1');
+      }
+      await depoisDoLogin();
+    } catch (x) { err.textContent = msgAuth(x); btn.disabled = false; btn.textContent = txt; }
+  };
+}
+// Com a sessão aberta: aceite dos termos (uma vez por versão), convite ou espaço próprio, e entra no app.
+async function depoisDoLogin() {
+  const c = await supa(), { data } = await c.auth.getSession(), ses = data && data.session;
+  if (!ses) { telaConta(); return; }
+  const u = ses.user, meta = u.user_metadata || {}, cv = conviteGuardado();
+  const nome = (meta.nome || meta.full_name || meta.name || '').split(' ')[0].slice(0, 30);
+  if (localStorage.getItem('cr_aceite_ok') !== u.id + '|' + TERMOS_VERSAO) {
+    const jaAceitou = localStorage.getItem('cr_aceite_pend') === TERMOS_VERSAO || meta.termos_aceitos === TERMOS_VERSAO;
+    if (!jaAceitou) { telaAceite(nome, !!cv); return; }
+    const ap = navigator.userAgent.slice(0, 200);
+    const rs = await Promise.all([c.rpc('registrar_aceite', { p_termo: cv ? 'termo-parceiro' : 'termo-individual', p_versao: TERMOS_VERSAO, p_aparelho: ap }),
+      c.rpc('registrar_aceite', { p_termo: 'aviso-privacidade', p_versao: TERMOS_VERSAO, p_aparelho: ap })]);
+    if (rs.some(r => r.error)) throw new Error('Não registrou o aceite. Tente de novo.');
+    await c.auth.updateUser({ data: { termos_aceitos: TERMOS_VERSAO } }).catch(() => {});
+    localStorage.removeItem('cr_aceite_pend'); localStorage.setItem('cr_aceite_ok', u.id + '|' + TERMOS_VERSAO);
+  }
+  let r = cv ? await c.rpc('aceitar_convite', { p_codigo: cv, p_nome: nome }) : await c.rpc('meu_espaco', { p_nome: nome });
+  if (cv) localStorage.removeItem('cr_convite');
+  if (r.error) throw new Error(r.error.message);
+  let j = r.data || {};
+  if (cv && !j.ok && j.erro) { const r2 = await c.rpc('meu_espaco', { p_nome: nome }); if (r2.data && r2.data.ok) { toast(j.erro); j = r2.data; } else { telaConta('entrar', j.erro); return; } }
+  if (!j.ok && j.espera) { telaEspera(u.email); return; }
+  if (!j.ok) throw new Error(j.erro || 'Não encontrou sua conta');
+  const trocou = localStorage.getItem('cr_api') !== j.api;
+  if (trocou) [LS.dados, LS.nome, LS.resp].forEach(x => localStorage.removeItem(x));
+  localStorage.setItem('cr_api', j.api); localStorage.setItem(LS.k, j.chave); localStorage.setItem('cr_conta_user', u.id); if (nome) localStorage.setItem('cr_conta_nome', nome);
+  if (j.papel === 'parceiro') localStorage.setItem('cr_papel', 'parceiro'); else localStorage.removeItem('cr_papel');
+  if (trocou || API !== j.api) { location.reload(); return; }
+  montarVazio(); carregar();
+}
+function telaAceite(nome, parceiro) {
+  $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>${nome ? 'Olá, ' + esc(nome) + '!' : 'Quase lá'}</h1>
+    <p>Antes de começar, leia e aceite os termos do piloto. É rápido e explica o que fazemos com os seus dados.</p>
+    <label class="aceite"><input type="checkbox" id="aok"> <span>Li e aceito o <a href="termos.html#${parceiro ? 'termo-parceiro' : 'termo-individual'}" target="_blank" rel="noopener">${parceiro ? 'Termo de Adesão do Parceiro' : 'Termo do Piloto'}</a> e o <a href="termos.html#aviso-privacidade" target="_blank" rel="noopener">Aviso de Privacidade</a>.</span></label>
+    <button class="btn" type="button" id="abtn">Continuar</button><p class="erro" id="aerr" role="alert"></p>
+    <button class="btn claro" type="button" id="asair">Sair</button></section>`;
+  $('#asair').onclick = sairConta;
+  $('#abtn').onclick = async () => {
+    if (!$('#aok').checked) { $('#aerr').textContent = 'Marque que aceita os termos para continuar.'; return; }
+    $('#abtn').disabled = true; localStorage.setItem('cr_aceite_pend', TERMOS_VERSAO);
+    try { await depoisDoLogin(); } catch (x) { $('#aerr').textContent = msgAuth(x); $('#abtn').disabled = false; }
+  };
+}
+function telaEspera(email) {
+  $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Seu Ciclo está quase pronto</h1>
+    <p>Recebemos seu cadastro (${esc(email || '')}). Estamos preparando o seu espaço e avisamos por e-mail assim que liberar, normalmente no mesmo dia.</p>
+    <button class="btn claro" type="button" id="etenta">Tentar de novo</button><button class="btn claro" type="button" id="esair">Sair</button></section>`;
+  $('#etenta').onclick = () => depoisDoLogin().catch(x => toast(msgAuth(x)));
+  $('#esair').onclick = sairConta;
+}
+async function sairConta() {
+  try { if (contaOn()) { const c = await supa(); await c.auth.signOut(); } } catch (x) {}
+  ['cr_api', 'cr_conta_user', 'cr_papel'].forEach(x => localStorage.removeItem(x));
+  [LS.k, LS.nome, LS.resp, LS.dados].forEach(k => localStorage.removeItem(k)); est.d = null;
+  location.replace(location.pathname);
+}
+// Convidar o parceiro: põe o nome dele na configuração (se ainda for uma pessoa só) e gera o link.
+function abrirConvite() {
+  const c = cfgApp(), dois = c && c.pessoas.length >= 2;
+  $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Usar em casal</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+    <p class="sub" style="margin:2px 0 12px">Convide a pessoa com quem você divide as contas. Ela cria a própria conta e passa a ver e lançar tudo junto com você. O convite vale 7 dias.</p>
+    ${dois ? '' : `<div class="campo"><label for="pnome">Nome dele(a)</label><input id="pnome" maxlength="30" autocomplete="off" placeholder="Ex.: Ana"></div>`}
+    <button class="btn" type="button" id="pgo">Gerar convite</button><p class="erro" id="perr" role="alert"></p><div id="pout"></div>`;
+  $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+  $('#pgo').onclick = async () => {
+    const b = $('#pgo'), err = $('#perr'); err.textContent = '';
+    const nomeP = $('#pnome') ? $('#pnome').value.trim() : '';
+    if (!dois && !nomeP) { err.textContent = 'Diga o nome da pessoa.'; return; }
+    b.disabled = true; b.textContent = 'Gerando…';
+    try {
+      if (!dois) {
+        const corpo = Object.assign({}, c, { pessoas: c.pessoas.concat([{ nome: nomeP }]) });
+        const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: chave(), acao: 'configurar', c: corpo }) });
+        const j = await r.json(); if (!j.ok) throw new Error(j.erro || 'Não salvou o nome');
+      }
+      const cli = await supa(), r = await cli.rpc('criar_convite', { p_nome: localStorage.getItem(LS.nome) || null });
+      if (r.error) throw new Error(r.error.message); if (!r.data.ok) throw new Error(r.data.erro);
+      const link = location.origin + location.pathname + '?convite=' + r.data.codigo;
+      const txt = 'Criei nosso Ciclo da Riqueza para cuidarmos do dinheiro juntos. Entre por este link e crie sua conta: ' + link;
+      b.textContent = 'Convite pronto';
+      $('#pout').innerHTML = `<div class="cartao"><p style="margin:0 0 8px;word-break:break-all">${esc(link)}</p>
+        <a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Enviar pelo WhatsApp</a>
+        <button class="btn claro" type="button" id="pcop">Copiar link</button></div>`;
+      $('#pcop').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch (x) { toast('Segure o link acima para copiar'); } };
+      if (!dois) carregar();
+    } catch (x) { err.textContent = msgAuth(x); b.disabled = false; b.textContent = 'Gerar convite'; }
+  };
+  mostrarFolha('Usar em casal');
+}
 const IA_URL_PADRAO = '', IA_ANON_PADRAO = '';
 (function configurarIaPeloLink() {   // teste antes de publicar: ?ia=<url da função>&iak=<chave anon>
   try { const q = new URLSearchParams(location.search), u = q.get('ia'), k = q.get('iak');
@@ -482,7 +672,7 @@ async function processarGrava() {
 }
 function indicarSalvando(on) { const b = $('#sync'); if (b) { b.classList.toggle('girando', on); b.setAttribute('aria-label', on ? 'Salvando' : 'Atualizar'); } }
 window.addEventListener('beforeunload', e => { if (gravando || filaGrava.length) { e.preventDefault(); e.returnValue = ''; } });
-function sair() { [LS.k, LS.nome, LS.resp, LS.dados].forEach(k => localStorage.removeItem(k)); est.d = null; login(); }
+function sair() { if (contaOn() && localStorage.getItem('cr_conta_user')) { sairConta(); return; } [LS.k, LS.nome, LS.resp, LS.dados].forEach(k => localStorage.removeItem(k)); est.d = null; login(); }
 
 // ---------------- demonstração (dados fictícios, nada é gravado)
 function carregarDemoJs() {
@@ -506,9 +696,29 @@ function telaDemo() {
 }
 
 // ---------------- login
+async function iniciarConta(msg) {
+  $('#raiz').innerHTML = '<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1><p>Abrindo…</p></section>';
+  try {
+    const c = await supa(), { data } = await c.auth.getSession();
+    if (/type=recovery/.test(location.hash) && data.session) { telaNovaSenha(); return; }
+    if (data.session) { await depoisDoLogin(); return; }
+    telaConta(null, msg);
+  } catch (x) { telaConta(null, msgAuth(x)); }
+}
+function telaNovaSenha() {
+  $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Nova senha</h1>
+    <form id="fn"><input id="nsenha" type="password" autocomplete="new-password" placeholder="Nova senha (8 ou mais caracteres)" aria-label="Nova senha" minlength="8" required>
+    <button class="btn" type="submit">Salvar e entrar</button><p class="erro" id="nerr" role="alert"></p></form></section>`;
+  $('#fn').onsubmit = async e => {
+    e.preventDefault(); const s2 = $('#nsenha').value; if (s2.length < 8) { $('#nerr').textContent = 'Use pelo menos 8 caracteres.'; return; }
+    try { const c = await supa(), r = await c.auth.updateUser({ password: s2 }); if (r.error) throw r.error; history.replaceState(null, '', location.pathname); await depoisDoLogin(); }
+    catch (x) { $('#nerr').textContent = msgAuth(x); }
+  };
+}
 function login(msg) {
   let quem = '';
   if (DEMO) { telaDemo(); return; }
+  if (contaOn() && !/[?&]senha\b/.test(location.search)) { iniciarConta(msg); return; }
   if (localStorage.getItem('cr_api')) {
     $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1>
       <p>Para entrar, abra o link que chegou no seu e-mail ("Ciclo da Riqueza: o link do seu app").</p>
@@ -1572,10 +1782,15 @@ function abrirSaude() {
         <li><span class="t">Meta de investimento<small>${pct(est.d.ciclo ? est.d.ciclo.meta : c.meta)} da receita</small></span></li></ul></div>
       <p class="nota">Sem banco conectado: os lançamentos são feitos aqui no app. Os salários previstos entram sozinhos todo dia às 6h.</p>
       <button class="btn" type="button" id="bcfg">Ajustar configuração</button>
-      <button class="btn claro" type="button" id="bquem">Trocar quem está usando este celular</button>`;
+      <button class="btn claro" type="button" id="bquem">Trocar quem está usando este celular</button>
+      ${contaOn() && localStorage.getItem('cr_conta_user') ? `${localStorage.getItem('cr_papel') ? '' : '<button class="btn claro" type="button" id="bconv">Usar em casal: convidar</button>'}
+      <a class="btn claro" href="termos.html" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Termos e privacidade</a>
+      <button class="btn claro" type="button" id="bsairc">Sair da conta</button>` : ''}`;
     $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
     $('#bcfg').onclick = () => { fecharLanc(); telaConfig(true); };
     $('#bquem').onclick = () => { fecharLanc(); escolherQuem(); };
+    if ($('#bconv')) $('#bconv').onclick = () => { fecharLanc(); setTimeout(abrirConvite, 250); };
+    if ($('#bsairc')) $('#bsairc').onclick = sairConta;
     mostrarFolha('Sua configuração'); return;
   }
   const s = est.d.saude || {}, cs = saudeConexoes() || [], g = saudeGeral(), agora = agoraPlanilha();
@@ -1922,6 +2137,17 @@ function telaConfig(editar) {
 }
 function escolherQuem() {
   const p = cfgApp().pessoas;
+  if (contaOn() && localStorage.getItem('cr_conta_user')) {   // com conta própria: quem convidou é a pessoa 1, o parceiro é a 2
+    const parc = localStorage.getItem('cr_papel') === 'parceiro', meuNome = localStorage.getItem('cr_conta_nome') || '';
+    if (parc && p.length === 1 && meuNome && !escolherQuem.feito) {   // quem convidou não pôs o nome do parceiro: entra agora
+      escolherQuem.feito = true; montarVazio();
+      fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: chave(), acao: 'configurar', c: Object.assign({}, cfgApp(), { pessoas: p.concat([{ nome: meuNome }]) }) }) })
+        .then(r => r.json()).catch(() => ({})).then(() => carregar());
+      return;
+    }
+    const i = parc && p.length > 1 ? 1 : 0;
+    localStorage.setItem(LS.nome, p[i].nome); localStorage.setItem(LS.resp, i ? 'Ela' : 'Ele'); if (!est.per) est.per = est.d.mesAtual; montar(); render(); return;
+  }
   if (p.length === 1) { localStorage.setItem(LS.nome, p[0].nome); localStorage.setItem(LS.resp, 'Ele'); if (!est.per) est.per = est.d.mesAtual; montar(); render(); return; }
   $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Quem está usando este celular?</h1>
     <p>Os lançamentos feitos aqui entram no seu nome. Dá para trocar depois.</p>
