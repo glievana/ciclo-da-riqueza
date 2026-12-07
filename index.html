@@ -389,7 +389,7 @@ const LS = DEMO ? { k: 'crd_chave', nome: 'crd_nome', resp: 'crd_resp', dados: '
 // ================================================================ CONTA PRÓPRIA (Supabase Auth: e-mail e senha ou Google)
 // Vazio = login antigo da planilha. Para testar antes de publicar: ?conta=<url do projeto>&contak=<chave anon>; ?conta=off desliga.
 const CONTA_URL_PADRAO = '', CONTA_ANON_PADRAO = '';
-const TERMOS_VERSAO = '0.9';   // sobe quando o Alcionei aprovar (1.0): quem aceitou a versão antiga aceita de novo
+const TERMOS_VERSAO = '1.0';   // sobe quando o Alcionei aprovar (1.0): quem aceitou a versão antiga aceita de novo
 (function configurarContaPeloLink() {
   try {
     const q = new URLSearchParams(location.search), u = q.get('conta'), k = q.get('contak'), cv = q.get('convite');
@@ -418,6 +418,7 @@ function msgAuth(e) {
   if (/invalid login|invalid credentials/i.test(m)) return 'E-mail ou senha não conferem.';
   if (/not confirmed/i.test(m)) return 'Falta confirmar o e-mail: abra o link que enviamos.';
   if (/already registered|already exists/i.test(m)) return 'Este e-mail já tem conta. Toque em Entrar.';
+  if (/pwned|leaked|known|easy to guess/i.test(m)) return 'Essa senha é muito comum ou já apareceu em vazamentos. Escolha outra.';
   if (/password/i.test(m) && /6|8|characters|weak/i.test(m)) return 'Use uma senha com pelo menos 8 caracteres.';
   if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere um minuto e tente de novo.';
   if (/fetch|network|conex/i.test(m)) return 'Sem conexão. Tente de novo.';
