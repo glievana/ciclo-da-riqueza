@@ -311,6 +311,12 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .antes-depois span{font-size:12.5px;color:var(--cinza);grid-column:1/-1}
 .antes-depois b{font-family:var(--tit);font-size:20px}
 .antes-depois i{color:var(--cinza);font-style:normal}
+.demo-faixa{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 16px;background:#2A2116;border-bottom:1px solid rgba(228,167,60,.35);color:var(--ouro);font-size:12.5px}
+.demo-faixa button{background:none;border:1px solid rgba(228,167,60,.5);color:var(--ouro);border-radius:999px;padding:4px 10px;font:inherit;cursor:pointer;flex:none}
+.demo-op{display:block;width:100%;text-align:left;background:#191613;border:1px solid var(--linha);border-radius:16px;padding:14px 16px;margin-top:12px;color:var(--marfim);font:inherit;cursor:pointer}
+.demo-op b{display:block;font-family:var(--tit);font-size:19px}.demo-op span{display:block;font-size:14px;color:var(--cinza);margin-top:2px}
+.demo-op small{display:block;font-size:13px;color:var(--cinza);margin-top:6px;line-height:1.4}
+.demo-op.ruim{border-color:rgba(208,74,63,.6)}.demo-op.ruim b{color:#E06A5F}.demo-op.otimo{border-color:rgba(228,167,60,.6)}.demo-op.otimo b{color:var(--ouro)}
 </style>
 </head>
 <body>
@@ -329,8 +335,9 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
   } catch (x) {}
 })();
 const API = (() => { try { return localStorage.getItem('cr_api'); } catch (x) { return null; } })() || 'https://script.google.com/macros/s/AKfycbwwsXhmrX7bmAaDIj0nTk8NUWSQuNEboqksdKFRZy8KjbhnumJcc4iewzm_Cn3IYIA6FA/exec';
-const LS = { k: 'cr_chave', nome: 'cr_nome', resp: 'cr_resp', dados: 'cr_dados', pct: 'cr_so_pct' };
-const DEMO = location.search.includes('demo');
+const DEMO = /[?&]demo/.test(location.search);
+const LS = DEMO ? { k: 'crd_chave', nome: 'crd_nome', resp: 'crd_resp', dados: 'crd_dados', pct: 'cr_so_pct', cen: 'crd_cen' }
+  : { k: 'cr_chave', nome: 'cr_nome', resp: 'cr_resp', dados: 'cr_dados', pct: 'cr_so_pct' };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -370,7 +377,7 @@ const chave = () => localStorage.getItem(LS.k) || '';
 
 // ---------------- dados
 async function buscar() {
-  if (DEMO) return (await (await fetch('demo.json')).json()).dados;
+  if (DEMO) { await carregarDemoJs(); return window.gerarDemo(localStorage.getItem(LS.cen) || 'ruim'); }
   const r = await fetch(API + '?k=' + encodeURIComponent(chave()) + '&t=' + Date.now());
   const j = await r.json();
   if (!j.ok) throw new Error(j.erro === 'chave' ? 'chave' : j.erro || 'Falha ao ler a planilha');
@@ -415,9 +422,31 @@ function indicarSalvando(on) { const b = $('#sync'); if (b) { b.classList.toggle
 window.addEventListener('beforeunload', e => { if (gravando || filaGrava.length) { e.preventDefault(); e.returnValue = ''; } });
 function sair() { [LS.k, LS.nome, LS.resp, LS.dados].forEach(k => localStorage.removeItem(k)); est.d = null; login(); }
 
+// ---------------- demonstração (dados fictícios, nada é gravado)
+function carregarDemoJs() {
+  if (window.gerarDemo) return Promise.resolve();
+  return new Promise((ok, erro) => { const sc = document.createElement('script'); sc.src = 'demo.js'; sc.onload = ok; sc.onerror = () => erro(new Error('Sem conexão')); document.head.appendChild(sc); });
+}
+function entrarDemo(cen) {
+  localStorage.setItem(LS.cen, cen); localStorage.setItem(LS.k, 'DEMO'); localStorage.removeItem(LS.dados);
+  localStorage.setItem(LS.nome, cen === 'otimo' ? 'Juliana' : 'Camila'); localStorage.setItem(LS.resp, 'Ele');
+  est.d = null; est.per = null; est.tela = 'ciclo'; carregar();
+}
+function telaDemo() {
+  $('#raiz').innerHTML = `<section class="entrada demo-escolha"><img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1>
+    <p>Demonstração com dados fictícios. Escolha um casal e explore o app à vontade.</p>
+    <button type="button" class="demo-op ruim" data-cen="ruim"><b>Mês apertado</b><span>Camila e Rodrigo · R$ 7.100 por mês</span>
+      <small>Quase tudo vai para o padrão de vida e o "eu mereço". Nada sobra para investir.</small></button>
+    <button type="button" class="demo-op otimo" data-cen="otimo"><b>Ciclo saudável</b><span>Juliana e Marcos · R$ 9.000 por mês</span>
+      <small>Investem mais de 15% todo mês, há 4 meses seguidos, e ainda sobra.</small></button>
+    <p class="sub">Nada aqui é real e nada é salvo. O que você lançar some ao fechar.</p></section>`;
+  $('#raiz').querySelectorAll('[data-cen]').forEach(b => b.onclick = () => entrarDemo(b.dataset.cen));
+}
+
 // ---------------- login
 function login(msg) {
   let quem = '';
+  if (DEMO) { telaDemo(); return; }
   if (localStorage.getItem('cr_api')) {
     $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1>
       <p>Para entrar, abra o link que chegou no seu e-mail ("Ciclo da Riqueza: o link do seu app").</p>
@@ -472,14 +501,19 @@ function montar() {
   $('#sync').onclick = () => carregar(true);
   $('#bsair').onclick = () => { if (confirmarSaida()) sair(); };
   $('#bmais').onclick = abrirLanc; $('#veu').onclick = fecharLanc;
+  if (DEMO) {
+    $('#raiz').insertAdjacentHTML('afterbegin', `<div class="demo-faixa"><span>Demo: ${esc((window.DEMO_CENARIOS || {})[localStorage.getItem(LS.cen)] || '')} · dados fictícios</span><button type="button" id="dtroca">Trocar casal</button></div>`);
+    $('#dtroca').onclick = sair;
+  }
 }
 function confirmarSaida() { return true; }
+function montarVazio() { $('#raiz').innerHTML = '<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1><p>Carregando a demonstração…</p></section>'; }
 function irPara(t) { est.tela = t; if (t === 'cartoes' && est.per === 'ano') est.per = est.d.mesAtual; render(); scrollTo(0, 0); }
 
 function render() {
   const d = est.d; if (!d) return; if (!$('#main')) montar();
   const sg = saudeGeral();
-  $('#ola').innerHTML = `<i class="pt ${sg.cls}"></i>${esc('Olá, ' + (localStorage.getItem(LS.nome) || '') + ' · planilha às ' + d.geradoEm.slice(11, 16))}`;
+  $('#ola').innerHTML = `<i class="pt ${sg.cls}"></i>${esc('Olá, ' + (localStorage.getItem(LS.nome) || '') + (DEMO ? ' · demonstração' : ' · planilha às ' + d.geradoEm.slice(11, 16)))}`;
   $('#ola').setAttribute('aria-label', 'Saúde dos dados: ' + sg.t);
   $('#olho').innerHTML = (est.soPct ? svg('olhoX') : svg('olho')) + (est.soPct ? 'Só %' : 'R$');
   $('#olho').setAttribute('aria-pressed', est.soPct);
@@ -1545,6 +1579,13 @@ document.addEventListener('click', e => {
 });
 
 (function iniciar() {
+  if (DEMO) {
+    const cen = new URLSearchParams(location.search).get('demo');
+    if (cen === 'ruim' || cen === 'otimo') { history.replaceState(null, '', location.pathname + '?demo'); montarVazio(); entrarDemo(cen); }
+    else { localStorage.removeItem(LS.k); telaDemo(); }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    return;
+  }
   try { est.d = JSON.parse(localStorage.getItem(LS.dados) || 'null'); } catch (x) { est.d = null; }
   if (!chave()) { login(); return; }
   if (est.d && !(est.d.config && (!est.d.config.pronto || !localStorage.getItem(LS.nome)))) { est.per = est.d.mesAtual; est.mesVisto = est.d.mesAtual; montar(); render(); }
