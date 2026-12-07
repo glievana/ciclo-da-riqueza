@@ -47,7 +47,11 @@ h2{font-size:20px;font-weight:700}
 .pilula[aria-pressed="true"]{border-color:var(--ouro);color:var(--ouro)}
 #olho{min-width:76px;justify-content:center;white-space:nowrap}
 .topo .ola{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.periodos{display:flex;gap:8px;overflow-x:auto;padding:0 16px 4px;scrollbar-width:none}
+.periodos{display:flex;gap:8px;align-items:center;padding:0 16px 4px;max-width:520px;margin:0 auto}
+.nav-mes{flex:1;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--linha);border-radius:14px;background:var(--grafite);padding:4px}
+.nav-mes button{background:none;border:0;color:var(--ouro);font-size:24px;line-height:1;padding:6px 12px;cursor:pointer}.nav-mes button[disabled]{opacity:.25}
+.nav-mes .nm-t{display:flex;flex-direction:column;align-items:center;color:var(--marfim);font-size:16px;padding:4px 6px}.nav-mes .nm-t b{font-size:16px}
+.nav-mes .nm-t small{font-size:11.5px;color:var(--cinza);margin-top:1px}.nm-ano{flex:none}
 .periodos::-webkit-scrollbar{display:none}
 .per{flex:0 0 auto;border:1px solid var(--linha);background:transparent;color:var(--cinza);border-radius:999px;padding:7px 14px;font-size:14px;white-space:nowrap}
 .per.fut{font-style:italic}
@@ -333,6 +337,12 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .resposta-ia small{display:block;color:var(--ok);font-size:11.5px;font-weight:700;letter-spacing:.04em;margin-bottom:6px}.resposta-ia p{margin:0 0 8px;font-size:15px}
 #pq{width:100%;background:var(--carvao);border:1px solid var(--linha);border-radius:14px;padding:12px;color:var(--marfim);font:inherit;resize:vertical}
 #folha .chips [data-sug]{border:1px solid var(--linha);background:var(--grafite2);border-radius:999px;padding:7px 12px;font-size:13.5px;color:var(--marfim);text-align:left}
+.barra-ciclo h3{margin:0;font-size:16px}.bc-topo{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bc-barra{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:12px 0 10px;background:var(--grafite2)}.bc-barra i{display:block;height:100%}
+.bc-barra.estourou{box-shadow:inset -6px 0 0 var(--neg)}
+.bc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--cinza)}.bc-leg span{display:inline-flex;align-items:center}.bc-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.prox-mes{display:flex;gap:14px;align-items:center;width:100%;text-align:left;color:inherit;font:inherit}.prox-mes>b{font-size:30px;font-weight:800;flex:none}
+.prox-mes span{font-size:14.5px}.prox-mes em{display:block;font-style:normal;color:var(--ouro);font-weight:600;margin-top:4px}
 .demo-faixa{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 16px;background:#2A2116;border-bottom:1px solid rgba(228,167,60,.35);color:var(--ouro);font-size:12.5px}
 .demo-faixa button{background:none;border:1px solid rgba(228,167,60,.5);color:var(--ouro);border-radius:999px;padding:4px 10px;font:inherit;cursor:pointer;flex:none}
 .demo-op{display:block;width:100%;text-align:left;background:#191613;border:1px solid var(--linha);border-radius:16px;padding:14px 16px;margin-top:12px;color:var(--marfim);font:inherit;cursor:pointer}
@@ -384,7 +394,7 @@ const MESL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho
 const nomeMes = (k, longo) => { const [a, m] = k.split('-').map(Number); return longo ? MESL[m - 1] : MES[m - 1] + '/' + String(a).slice(2); };
 const dataBr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
 const pct = (v, d = 0) => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : '') + (Math.abs(v) * 100).toFixed(d).replace('.', ',') + '%';
-const est = { d: null, per: null, tela: 'ciclo', busca: '', soPct: localStorage.getItem(LS.pct) === '1' };
+const est = { d: null, per: null, tela: 'ciclo', busca: '', soPct: localStorage.getItem(LS.pct) === '1', cicloAberto: (() => { try { return localStorage.getItem('cr_ciclo_aberto') === '1'; } catch (x) { return false; } })() };
 // valores em reais respeitam o modo "Só %"
 const brl = (v, dec = true) => { if (est.soPct) return 'R$ •••'; if (v == null || !isFinite(v)) return '—'; return (v < 0 ? '−' : '') + 'R$ ' + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 }); };
 const brl0 = v => brl(v == null ? v : Math.round(v), false);
@@ -532,7 +542,7 @@ function montar() {
       <nav class="periodos" id="per" aria-label="Escolher período"></nav></header>
     <main id="main"></main>
     <nav class="abas" aria-label="Telas">
-      <button class="aba" data-t="ciclo">${svg('ciclo')}Ciclo</button>
+      <button class="aba" data-t="ciclo">${svg('ciclo')}Início</button>
       <button class="aba" data-t="mes">${svg('mes')}Mês</button>
       <button class="aba mais" id="bmais" aria-label="Lançar receita ou despesa"><span class="bt">${svg('mais', 2.4)}</span></button>
       <button class="aba" data-t="cartoes">${svg('cartao')}Cartões</button>
@@ -561,17 +571,23 @@ function render() {
   $('#olho').setAttribute('aria-pressed', est.soPct);
   $('#olho').setAttribute('aria-label', est.soPct ? 'Valores escondidos. Toque para mostrar em reais' : 'Toque para mostrar só porcentagens');
   const c = d.ciclo, anoOk = est.tela !== 'cartoes' && c;
-  const chipMes = m => `<button class="per ${m.mes > d.mesAtual ? 'fut' : m.mes < d.mesAtual ? 'pas' : ''}" data-p="${m.mes}" aria-pressed="${m.mes === est.per}">${nomeMes(m.mes)}</button>`;
-  $('#per').innerHTML = d.meses.map(chipMes).join('') +
-    (anoOk ? `<button class="per ano" data-p="ano" aria-pressed="${est.per === 'ano'}">${esc(c.acumulado.rotulo || 'Ano')}</button>` : '');
-  const sel = $('#per').querySelector('[aria-pressed="true"]'); if (sel && est.perRolou !== est.per) { est.perRolou = est.per; $('#per').scrollLeft = Math.max(0, sel.offsetLeft - 16); }
-  $('#per').querySelectorAll('.per').forEach(b => b.onclick = () => { est.per = b.dataset.p; est.listaN = 40; render(); });
-  const at = $('#per [aria-pressed="true"]'); if (at) at.scrollIntoView({ inline: 'center', block: 'nearest' });
+  if (!anoOk && est.per === 'ano') est.per = d.mesAtual;
+  const seq = d.meses.map(m => m.mes).concat(anoOk ? ['ano'] : []), pos = Math.max(0, seq.indexOf(est.per));
+  const [aa, mm] = d.mesAtual.split('-').map(Number), faltam = new Date(aa, mm, 0).getDate() - +d.geradoEm.slice(8, 10);
+  const tit = est.per === 'ano' ? esc(c.acumulado.rotulo || 'Acumulado') : nomeMes(est.per, true).replace(/^./, x => x.toUpperCase()) + ' ' + est.per.slice(0, 4);
+  const sub = est.per === 'ano' ? 'todos os meses já realizados' : est.per === d.mesAtual ? 'mês atual · ' + (faltam > 0 ? 'faltam ' + faltam + ' dia' + (faltam === 1 ? '' : 's') : 'último dia') : est.per > d.mesAtual ? 'previsto · toque para voltar a hoje' : 'mês fechado · toque para voltar a hoje';
+  $('#per').innerHTML = `<div class="nav-mes"><button type="button" data-nav="-1" aria-label="Mês anterior" ${pos <= 0 ? 'disabled' : ''}>‹</button>
+    <button type="button" class="nm-t" data-nav="0"><b>${tit}</b><small>${sub}</small></button>
+    <button type="button" data-nav="1" aria-label="Próximo mês" ${pos >= seq.length - 1 ? 'disabled' : ''}>›</button></div>
+    ${anoOk && est.per !== 'ano' ? '<button type="button" class="per ano nm-ano" data-nav="ano">Acumulado</button>' : ''}`;
+  $('#per').querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
+    const v = b.dataset.nav; est.per = v === 'ano' ? 'ano' : v === '0' ? d.mesAtual : seq[Math.min(seq.length - 1, Math.max(0, pos + +v))]; est.listaN = 40; render(); });
   document.querySelectorAll('.aba[data-t]').forEach(b => b.dataset.t === est.tela ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const telas = { ciclo: telaCiclo, mes: telaMes, cartoes: telaCartoes, desafio: telaDesafio };
   $('#main').innerHTML = telas[est.tela]();
   if (est.tela === 'mes') { const b = $('#busca'); if (b) b.oninput = () => { est.busca = b.value; est.listaN = 40; $('#lancs').innerHTML = listaLanc(); }; }
   const at2 = $('#atalho'); if (at2) at2.onclick = () => irPara('mes');
+  const bc = $('#bcab'); if (bc) bc.onclick = () => { est.cicloAberto = !est.cicloAberto; try { localStorage.setItem('cr_ciclo_aberto', est.cicloAberto ? '1' : ''); } catch (x) {} render(); };
   if (est.tela === 'ciclo') iaVeredito();
 }
 
@@ -691,14 +707,12 @@ function vereditoMes(m) {
     const mapa = d.listas.cicloPadrao || {}, g = d.gastos[k] || {};
     if (ant.length) {
       const alta = Object.entries(g).map(([c, v]) => { const md = ant.reduce((s2, x) => s2 + ((d.gastos[x] || {})[c] || 0), 0) / ant.length; return { c, v, md, dif: v - md, eu: mapa[c] === 'Eu mereço' }; })
-        .filter(x => x.md > 0 && x.v / x.md >= 1.3 && x.dif >= 80 && mapa[x.c] !== 'Investimento').sort((p1, p2) => (p2.eu - p1.eu) || (p2.dif - p1.dif))[0];
+        .filter(x => x.eu && x.md > 0 && x.v / x.md >= 1.3 && x.dif >= 80).sort((p1, p2) => p2.dif - p1.dif)[0];
       if (alta) acoes.push(`<button type="button" class="acao" data-cat="${esc(alta.c)}"><i>#</i><span><b>Segurar ${esc(alta.c.toLowerCase())} até o dia ${fim}</b><small>${est.soPct ? '' : brl0(alta.v) + ' este mês, '}${(alta.v / alta.md).toFixed(1).replace('.', ',')} vezes a média</small></span><em>Ver ›</em></button>`);
     }
     if (livre < 0 && dias > 0) acoes.push(`<div class="acao"><i>#</i><span><b>Para fechar no zero, cortem ${est.soPct ? pct(-livre / R) + ' da receita' : brl0(-livre)} até o dia ${fim}</b><small>${est.soPct ? 'adiem compras até a próxima receita' : 'cerca de ' + brl0(-livre / dias) + ' por dia a menos'}</small></span></div>`);
     else if (pInv < meta) { const falta = meta * R - inv;
       acoes.push(`<button type="button" class="acao" data-acao="pagar" data-v="${falta.toFixed(2)}"><i>#</i><span><b>Separar ${est.soPct ? pct(falta / R) + ' da receita' : brl0(falta)} para investir</b><small>para chegar à meta de ${pct(meta)}</small></span><em>Lançar ›</em></button>`); }
-    const prox = d.ciclo.meses.find(x => x.mes > k), cp = prox ? cicloPrevisto(prox) : null;
-    if (cp && cp.total / cp.receita >= 0.5) acoes.push(`<button type="button" class="acao" data-ir-mes="${prox.mes}"><i>#</i><span><b>${nomeMes(prox.mes, true).replace(/^./, c => c.toUpperCase())} já tem ${pct(cp.total / cp.receita)} comprometido</b><small>parcelas e contas já assumidas</small></span><em>Ver ›</em></button>`);
   }
   const lista = acoes.slice(0, 3).map((h, j) => h.replace('<i>#</i>', `<i>${j + 1}</i>`)).join('');
   return `<div class="cartao veredito-mes vm-${cls}"><div class="sub">${atual ? 'Como está ' + nomeMes(k, true) : 'Como fechou ' + nomeMes(k, true)}</div>
@@ -727,6 +741,24 @@ function iaVeredito() {
     const el2 = $('[data-vm="' + m.mes + '"]'); if (el2) { el2.textContent = j.texto; const t = $('#vmia'); if (t) t.textContent = 'explicado pela IA'; }
   }).catch(() => {});
 }
+function barraCiclo(m) {
+  const R = m.receita || 0; if (!R) return '';
+  const partes = [['Padrão de vida', m.padrao, 'var(--rubi)', 'Padrão de vida'], ['Eu mereço', m.euMereco, 'var(--rubi2)', 'Eu mereço'], ['Investimento', m.investimento, 'var(--ouro)', 'Investimento'],
+    ['Alavancagem', m.alavancagem, 'var(--ouro2)', 'Alavancagem'], ['Sem ciclo', m.aClassificar, 'var(--cinza)', '']].filter(x => (x[1] || 0) > 0.5);
+  const livre = m.saldoLivre || 0, total = Math.max(R, partes.reduce((s2, x) => s2 + x[1], 0));
+  const seg = partes.map(x => `<i style="width:${(x[1] / total * 100).toFixed(2)}%;background:${x[2]}"></i>`).join('') + (livre > 0 ? `<i style="width:${(livre / total * 100).toFixed(2)}%;background:var(--ok)"></i>` : '');
+  const leg = partes.map(x => `<span ${x[3] ? `data-cic="${x[3]}" role="button" tabindex="0" class="clic"` : 'data-acao="fila" role="button" tabindex="0" class="clic"'}><i style="background:${x[2]}"></i>${x[0]} ${pct(x[1] / R)}</span>`).join('')
+    + (partes.some(x => x[0] === 'Investimento') ? '' : '<span><i style="background:var(--ouro)"></i>Investimento 0%</span>')
+    + (livre >= 0 ? `<span data-kpi="livre" role="button" tabindex="0" class="clic"><i style="background:var(--ok)"></i>Sobrou ${pct(livre / R)}</span>` : `<span data-kpi="livre" role="button" tabindex="0" class="clic"><i style="background:var(--neg)"></i>Faltou ${pct(-livre / R)}</span>`);
+  return `<div class="cartao barra-ciclo"><div class="bc-topo"><h3>Para onde foi a receita</h3><button type="button" class="link-ouro" id="bcab">${est.cicloAberto ? 'Fechar ciclo ‹' : 'Ciclo completo ›'}</button></div>
+    <div class="bc-barra ${livre < 0 ? 'estourou' : ''}">${seg}</div><div class="leg bc-leg">${leg}</div></div>`;
+}
+function cartaoProximoMes(m) {
+  const d = est.d; if (m.mes !== d.mesAtual) return '';
+  const prox = d.ciclo.meses.find(x => x.mes > m.mes), cp = prox ? cicloPrevisto(prox) : null; if (!cp || cp.total / cp.receita < 0.5) return '';
+  return `<button type="button" class="cartao prox-mes clic" data-ir-mes="${prox.mes}"><b class="num ${cp.total / cp.receita >= 0.8 ? 'neg' : 'risco'}">${pct(cp.total / cp.receita)}</b>
+    <span>da receita de <b>${nomeMes(prox.mes, true)}</b> já está comprometida com parcelas e contas fixas.<em>Ver ${nomeMes(prox.mes, true)} ›</em></span></button>`;
+}
 function telaCiclo() {
   const m = cicloPer(); if (!m) return '<p class="nota">A aba Ciclo da planilha ainda não está publicada.</p>';
   const fut = m.receita == null;
@@ -749,9 +781,10 @@ function telaCiclo() {
       ${prev ? ` ${pct(comp / prev)} da receita prevista já está comprometida com parcelas e contas a pagar${est.soPct ? '' : ` (${brl0(comp)} de ${brl0(prev)})`}.` : ''}</div></div>${entradaRapida()}${atalhoMes()}`;
   }
   const prevista = m.base === 'prevista' || (m.ano && est.d.ciclo.meses.some(x => x.base === 'prevista'));
-  return `${!m.ano && m.mes === est.d.mesAtual ? cartaoPagueSe() : ''}${m.ano ? '' : vereditoMes(m)}${diagrama(m)}
+  const abrir = m.ano || est.cicloAberto;
+  return `${!m.ano && m.mes === est.d.mesAtual ? cartaoPagueSe() : ''}${m.ano ? '' : vereditoMes(m) + barraCiclo(m) + cartaoProximoMes(m)}${abrir ? diagrama(m) + `
     <div class="legenda"><div class="r"><span>Ciclo da riqueza</span><b>${pct(m.pInvestido)}</b><span>volta como receita</span></div>
-      <div class="c"><span>Ciclo do consumo</span><b>${pct(m.pEuMereco)}</b><span>vira padrão de vida</span></div></div>
+      <div class="c"><span>Ciclo do consumo</span><b>${pct(m.pEuMereco)}</b><span>vira padrão de vida</span></div></div>` : ''}
     ${m.ano ? '' : entradaRapida()}
     ${prevista ? `<p class="nota">${m.ano ? 'O acumulado usa a receita prevista nos meses sem receita lançada.' : 'A receita deste mês é a prevista: nenhuma receita foi lançada como realizada ainda.'}</p>` : m.base === 'lançada + a receber' ? `<p class="nota">A receita do mês soma o que já entrou e os salários ainda a receber (previstos).</p>` : ''}
     ${m.ano && (m.pEuMereco || 0) > (m.pInvestido || 0) ? `<div class="cartao aviso alerta"><span class="ic">${svg('alerta')}</span><div><b>No acumulado, o eu mereço passou do investimento.</b> O consumo de hoje vira o padrão de vida de amanhã.</div></div>` : ''}
