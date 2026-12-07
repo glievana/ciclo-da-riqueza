@@ -294,6 +294,7 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .dc-trilho u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--marfim);opacity:.8}
 .dc-cat small{color:var(--cinza);font-size:12.5px}.dc-cat small .neg{color:var(--rubi-c,#E06A5F)}.dc-cat small .ok{color:var(--verde,#4CAF7A)}
 .dc-graf text{fill:var(--cinza);font-size:10px}
+.ia-voz{display:flex;gap:8px;margin:8px 0 2px}.ia-voz input{flex:1;min-width:0;background:var(--grafite);border:1px solid var(--linha);border-radius:12px;padding:11px 12px;color:var(--marfim);font-size:16px}.ia-voz .btn2{flex:none}
 .entrada-rapida{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .entrada-rapida button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:var(--grafite);border:1px solid var(--linha);border-radius:16px;padding:13px;color:var(--marfim);font-size:15px;font-weight:700}
 .entrada-rapida button svg{width:22px;height:22px;color:var(--ouro)}
@@ -1255,7 +1256,8 @@ function abrirLanc() {
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Novo lançamento</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
     <form id="fn">${seg('tipo', ['Despesa', 'Receita'], novo.tipo)}
     ${iaOn() ? `<div class="ia-lanc"><label class="btn2"><input type="file" id="lfoto" accept="image/*" capture="environment" hidden>${svg('camera', 1.8)}Foto da nota</label>
-      ${window.SpeechRecognition || window.webkitSpeechRecognition ? `<button type="button" class="btn2" id="lvoz">${svg('mic', 1.8)}Falar o gasto</button>` : ''}</div><p class="ia-status" id="liast" hidden></p>` : ''}
+      <button type="button" class="btn2" id="lvoz">${svg('mic', 1.8)}Falar o gasto</button></div>
+      <div class="ia-voz" id="liabox" hidden><input id="liat" maxlength="200" autocomplete="off" placeholder='Ex.: "58 reais no iFood no Pix"' aria-label="O que você gastou"><button type="button" class="btn2" id="liaok">Preencher</button></div><p class="ia-status" id="liast" hidden></p>` : ''}
     <div class="campo"><label for="lv">Valor</label><input id="lv" class="valor-in" inputmode="decimal" placeholder="R$ 0,00" required></div>
     <div class="campo"><label for="ld">Descrição</label><input id="ld" maxlength="120" autocomplete="off" placeholder="${novo.tipo === 'Receita' ? 'Ex.: salário, freela' : 'Ex.: ifood, mercado, farmácia'}" required></div>
     <div class="sug-lanc" id="lsug">${resumoLanc()}</div>
@@ -1281,6 +1283,8 @@ function abrirLanc() {
   $('#lmais').ontoggle = () => { novo.mais = $('#lmais').open; };
   if ($('#lfoto')) $('#lfoto').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) lerNotaIA(f); e.target.value = ''; };
   if ($('#lvoz')) $('#lvoz').onclick = falarGastoIA;
+  if ($('#liaok')) { const ir = () => { const t = $('#liat').value.trim(); if (!t) { $('#liat').focus(); return; } $('#ld').value = t; lancarComIA({ texto: t }, 'Entendendo: "' + t + '"…'); };
+    $('#liaok').onclick = ir; $('#liat').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ir(); } }; }
   $('#ld').oninput = () => { clearTimeout(abrirLanc.t); abrirLanc.t = setTimeout(sugerirLanc, 220); };
   $('#lsug').onclick = e => { if (e.target.closest('[data-abre]')) { $('#lmais').open = true; novo.mais = true; $('#lmais').scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
   $('#lv').oninput = e => { const n = e.target.value.replace(/\D/g, ''); e.target.value = n ? 'R$ ' + (+n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; };
@@ -1367,13 +1371,23 @@ function lerNotaIA(arquivo) {
   img.src = url;
 }
 function falarGastoIA() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
-  const r = new SR(); r.lang = 'pt-BR'; r.interimResults = false; r.maxAlternatives = 1;
+  const box = $('#liabox'), inp = $('#liat'); if (box) box.hidden = false;
+  const teclado = msg => { iaStatus(msg || 'Toque no microfone do teclado e fale o gasto. Depois toque em Preencher.'); if (inp) inp.focus(); };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { teclado(); return; }
+  let r, texto = '', foi = false;
+  try { r = new SR(); } catch (x) { teclado(); return; }
+  r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  const enviar = () => { if (foi) return; texto = texto.trim(); if (!texto) return; foi = true; if (inp) inp.value = texto; $('#ld').value = texto; lancarComIA({ texto }, 'Entendendo: "' + texto + '"…'); };
   iaStatus('Ouvindo… fale o gasto. Ex.: "58 reais no iFood no cartão Nubank"');
-  r.onresult = e => { const t = e.results[0][0].transcript; $('#ld').value = t; lancarComIA({ texto: t }, 'Entendendo: "' + t + '"…'); };
-  r.onerror = () => iaStatus('Não ouvi. Toque em Falar o gasto e tente de novo.');
-  r.onend = () => { const el = $('#liast'); if (el && /^Ouvindo/.test(el.textContent)) iaStatus(''); };
-  r.start();
+  r.onresult = e => { texto = Array.from(e.results).map(x => x[0].transcript).join(' '); if (inp) inp.value = texto; if (e.results[e.results.length - 1].isFinal) { try { r.stop(); } catch (x) {} enviar(); } };
+  r.onerror = e => { const c = e && e.error; if (foi) return;
+    if (c === 'not-allowed' || c === 'service-not-allowed') teclado('O navegador não liberou o microfone. Use o microfone do teclado e toque em Preencher (no iPhone: Ajustes › Geral › Teclado › Ditado ligado).');
+    else if (c === 'no-speech') teclado('Não ouvi nada. Fale de novo ou use o microfone do teclado.');
+    else teclado(); };
+  r.onend = () => { if (!foi && texto.trim()) enviar(); else if (!foi) { const el = $('#liast'); if (el && /^Ouvindo/.test(el.textContent)) teclado(); } };
+  try { r.start(); } catch (x) { teclado(); }
+  setTimeout(() => { if (!foi && !texto) { try { r.abort(); } catch (x) {} } }, 9000);
 }
 function abrirLancManter() { const v = $('#lv').value, ds = $('#ld').value, f = $('#lf').value, t = $('#lt').value; novo.forma = f; abrirLanc(); $('#lv').value = v; $('#ld').value = ds; $('#lt').value = t; }
 function fecharLanc() {
