@@ -341,6 +341,7 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .bc-barra{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:12px 0 10px;background:var(--grafite2)}.bc-barra i{display:block;height:100%}
 .bc-barra.estourou{box-shadow:inset -6px 0 0 var(--neg)}
 .bc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--cinza)}.bc-leg span{display:inline-flex;align-items:center}.bc-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.vm-alerta{margin:8px 0 0;font-size:13px;color:var(--risco)}
 .prox-mes{display:flex;gap:14px;align-items:center;width:100%;text-align:left;color:inherit;font:inherit}.prox-mes>b{font-size:30px;font-weight:800;flex:none}
 .prox-mes span{font-size:14.5px}.prox-mes em{display:block;font-style:normal;color:var(--ouro);font-weight:600;margin-top:4px}
 .demo-faixa{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 16px;background:#2A2116;border-bottom:1px solid rgba(228,167,60,.35);color:var(--ouro);font-size:12.5px}
@@ -573,13 +574,13 @@ function render() {
   const c = d.ciclo, anoOk = est.tela !== 'cartoes' && c;
   if (!anoOk && est.per === 'ano') est.per = d.mesAtual;
   const seq = d.meses.map(m => m.mes).concat(anoOk ? ['ano'] : []), pos = Math.max(0, seq.indexOf(est.per));
-  const [aa, mm] = d.mesAtual.split('-').map(Number), faltam = new Date(aa, mm, 0).getDate() - +d.geradoEm.slice(8, 10);
+  const [aa, mm] = d.mesAtual.split('-').map(Number), faltam = new Date(aa, mm, 0).getDate() - +d.geradoEm.slice(8, 10) + 1;
   const tit = est.per === 'ano' ? esc(c.acumulado.rotulo || 'Acumulado') : nomeMes(est.per, true).replace(/^./, x => x.toUpperCase()) + ' ' + est.per.slice(0, 4);
-  const sub = est.per === 'ano' ? 'todos os meses já realizados' : est.per === d.mesAtual ? 'mês atual · ' + (faltam > 0 ? 'faltam ' + faltam + ' dia' + (faltam === 1 ? '' : 's') : 'último dia') : est.per > d.mesAtual ? 'previsto · toque para voltar a hoje' : 'mês fechado · toque para voltar a hoje';
+  const sub = est.per === 'ano' ? 'todos os meses já realizados' : est.per === d.mesAtual ? 'mês atual · ' + (faltam > 1 ? 'faltam ' + faltam + ' dias' : 'último dia do mês') : est.per > d.mesAtual ? 'previsto' : 'mês fechado';
   $('#per').innerHTML = `<div class="nav-mes"><button type="button" data-nav="-1" aria-label="Mês anterior" ${pos <= 0 ? 'disabled' : ''}>‹</button>
     <button type="button" class="nm-t" data-nav="0"><b>${tit}</b><small>${sub}</small></button>
     <button type="button" data-nav="1" aria-label="Próximo mês" ${pos >= seq.length - 1 ? 'disabled' : ''}>›</button></div>
-    ${anoOk && est.per !== 'ano' ? '<button type="button" class="per ano nm-ano" data-nav="ano">Acumulado</button>' : ''}`;
+    ${est.per !== d.mesAtual ? '<button type="button" class="per ano nm-ano" data-nav="0">Hoje</button>' : anoOk ? '<button type="button" class="per ano nm-ano" data-nav="ano">Acumulado</button>' : ''}`;
   $('#per').querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
     const v = b.dataset.nav; est.per = v === 'ano' ? 'ano' : v === '0' ? d.mesAtual : seq[Math.min(seq.length - 1, Math.max(0, pos + +v))]; est.listaN = 40; render(); });
   document.querySelectorAll('.aba[data-t]').forEach(b => b.dataset.t === est.tela ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -699,7 +700,7 @@ function vereditoMes(m) {
     : `Investiram ${pct(pInv)} da receita, acima da meta de ${pct(meta)}.`;
   const acoes = [];
   if (atual) {
-    const [a, mm] = k.split('-').map(Number), fim = new Date(a, mm, 0).getDate(), dias = Math.max(0, fim - +d.geradoEm.slice(8, 10));
+    const [a, mm] = k.split('-').map(Number), fim = new Date(a, mm, 0).getDate(), dias = Math.max(1, fim - +d.geradoEm.slice(8, 10) + 1);
     if ((m.aClassificar || 0) > 0.5) { const n = (m.pendentes && m.pendentes.n) || (d.fila && d.fila.total) || 0;
       acoes.push(`<button type="button" class="acao" data-acao="fila"><i>#</i><span><b>Classificar ${n ? n + ' lançamento' + (n === 1 ? '' : 's') : 'o que falta'}</b><small>${est.soPct ? pct(m.pClassificar) + ' da receita' : brl0(m.aClassificar)} ainda sem ciclo</small></span><em>Agora ›</em></button>`); }
     // categoria que mais passou da média dos meses anteriores (de preferência um "eu mereço")
@@ -717,6 +718,7 @@ function vereditoMes(m) {
   const lista = acoes.slice(0, 3).map((h, j) => h.replace('<i>#</i>', `<i>${j + 1}</i>`)).join('');
   return `<div class="cartao veredito-mes vm-${cls}"><div class="sub">${atual ? 'Como está ' + nomeMes(k, true) : 'Como fechou ' + nomeMes(k, true)}</div>
     <div class="num grande ${cls === 'ok' ? 'ok' : cls === 'neg' ? 'neg' : ''}">${valor}<small> ${livre < 0 ? 'no vermelho' : 'de sobra'}</small></div>
+    ${(m.pClassificar || 0) >= 0.1 ? `<p class="vm-alerta">${pct(m.pClassificar)} da receita ainda está sem ciclo: o resultado pode mudar depois de classificar.</p>` : ''}
     <p class="vm-txt" data-vm="${k}">${(iaOn() && iaTextoCache(k, m)) || texto}</p>${iaOn() ? '<small class="vm-ia" id="vmia">' + (iaTextoCache(k, m) ? 'explicado pela IA' : '') + '</small>' : ''}${lista ? `<div class="vm-rot">O que fazer agora</div>${lista}` : ''}</div>`;
 }
 function numerosVeredito(m) {
@@ -767,8 +769,16 @@ function telaCiclo() {
     if (cp) {
       const linha = (rot, v, cls, cic) => `<li ${cic ? `class="clic" data-cic="${cic}"` : ''}><span class="t"><b>${rot}</b></span><span class="v ${cls}">${pct(v / cp.receita)}<small>${est.soPct ? '' : brl0(v)}</small></span>${cic ? '<span class="seta-d">›</span>' : ''}</li>`;
       const cabe = cp.livre >= cp.meta * cp.receita;
-      return `<p class="selo-prev">Previsto · ${esc(nomeMes(m.mes, true))} ainda não aconteceu</p>${diagrama(cp)}
-        <div class="cartao"><h3>${pct(cp.total / cp.receita)} da receita prevista já está comprometida</h3>
+      const pc = cp.total / cp.receita, segs = [['Padrão de vida', cp.padrao, 'var(--rubi)'], ['Eu mereço', cp.euMereco, 'var(--rubi2)'], ['Alavancagem', cp.alavancagem, 'var(--ouro2)'], ['Investimento', cp.investimento, 'var(--ouro)'], ['Sem ciclo', cp.aClassificar, 'var(--cinza)']].filter(x => x[1] > 0.5);
+      const tot = Math.max(cp.receita, cp.total);
+      return `<div class="cartao veredito-mes ${pc >= 0.8 ? 'vm-neg' : pc >= 0.5 ? 'vm-risco' : 'vm-ok'}"><div class="sub">${esc(nomeMes(m.mes, true).replace(/^./, x => x.toUpperCase()))} ainda não aconteceu</div>
+        <div class="num grande ${pc >= 0.8 ? 'neg' : ''}">${pct(pc)}<small> já comprometido</small></div>
+        <p class="vm-txt">Parcelas e contas já assumidas. ${cabe ? 'A meta de ' + pct(cp.meta) + ' ainda cabe no que está livre.' : 'A meta de ' + pct(cp.meta) + ' já não cabe: segurem novas compras parceladas.'}</p></div>
+        <div class="cartao barra-ciclo"><div class="bc-topo"><h3>Já comprometido</h3><button type="button" class="link-ouro" id="bcab">${est.cicloAberto ? 'Fechar ciclo ‹' : 'Ciclo completo ›'}</button></div>
+          <div class="bc-barra">${segs.map(x => `<i style="width:${(x[1] / tot * 100).toFixed(2)}%;background:${x[2]}"></i>`).join('')}${cp.livre > 0 ? `<i style="width:${(cp.livre / tot * 100).toFixed(2)}%;background:var(--linha)"></i>` : ''}</div>
+          <div class="leg bc-leg">${segs.map(x => `<span><i style="background:${x[2]}"></i>${x[0]} ${pct(x[1] / cp.receita)}</span>`).join('')}<span><i style="background:var(--linha)"></i>Ainda livre ${pct(cp.pLivre)}</span></div></div>
+        ${est.cicloAberto ? diagrama(cp) : ''}
+        <div class="cartao"><h3>O que já está assumido</h3>
           <p class="sub" style="margin:2px 0 6px">Receita prevista ${est.soPct ? '' : brl0(cp.receita) + ' '}· compras já lançadas e parcelas dos cartões</p>
           <ul class="lista">${linha('Padrão de vida', cp.padrao, 'neg', 'Padrão de vida')}${cp.euMereco ? linha('Eu mereço', cp.euMereco, 'neg', 'Eu mereço') : ''}${cp.alavancagem ? linha('Alavancagem', cp.alavancagem, 'ouro', 'Alavancagem') : ''}${cp.investimento ? linha('Investimento', cp.investimento, 'ok', 'Investimento') : ''}${cp.aClassificar > 0.5 ? linha('A classificar', cp.aClassificar, '', '') : ''}
             <li><span class="t"><b>Ainda livre</b><small>mercado, combustível, imprevistos e o investimento</small></span><span class="v ${cp.livre < 0 ? 'neg' : 'ok'}">${pct(cp.pLivre)}<small>${est.soPct ? '' : brl0(cp.livre)}</small></span></li></ul></div>
@@ -786,14 +796,14 @@ function telaCiclo() {
     <div class="legenda"><div class="r"><span>Ciclo da riqueza</span><b>${pct(m.pInvestido)}</b><span>volta como receita</span></div>
       <div class="c"><span>Ciclo do consumo</span><b>${pct(m.pEuMereco)}</b><span>vira padrão de vida</span></div></div>` : ''}
     ${m.ano ? '' : entradaRapida()}
-    ${prevista ? `<p class="nota">${m.ano ? 'O acumulado usa a receita prevista nos meses sem receita lançada.' : 'A receita deste mês é a prevista: nenhuma receita foi lançada como realizada ainda.'}</p>` : m.base === 'lançada + a receber' ? `<p class="nota">A receita do mês soma o que já entrou e os salários ainda a receber (previstos).</p>` : ''}
+    ${abrir ? `${prevista ? `<p class="nota">${m.ano ? 'O acumulado usa a receita prevista nos meses sem receita lançada.' : 'A receita deste mês é a prevista: nenhuma receita foi lançada como realizada ainda.'}</p>` : m.base === 'lançada + a receber' ? `<p class="nota">A receita do mês soma o que já entrou e os salários ainda a receber (previstos).</p>` : ''}
     ${m.ano && (m.pEuMereco || 0) > (m.pInvestido || 0) ? `<div class="cartao aviso alerta"><span class="ic">${svg('alerta')}</span><div><b>No acumulado, o eu mereço passou do investimento.</b> O consumo de hoje vira o padrão de vida de amanhã.</div></div>` : ''}
     <div class="grade grade-clic">
       <div ${m.ano ? '' : 'data-cic="Padrão de vida" role="button" tabindex="0"'}><span>Padrão de vida</span><b>${pct(m.pCusto)}</b><small>${est.soPct ? 'da receita' : brl0(m.padrao)}</small></div>
       <div ${m.ano ? '' : 'data-kpi="resultado" role="button" tabindex="0"'}><span>Resultado</span><b>${pct(m.pResultado)}</b><small>${est.soPct ? '' : brl0(m.resultado) + ' · '}antes do eu mereço</small></div>
       <div ${m.ano ? '' : 'data-kpi="investido" role="button" tabindex="0"'}><span>Investido</span><b class="${(m.pInvestido || 0) >= est.d.ciclo.meta ? 'ok' : 'neg'}">${pct(m.pInvestido)}</b><small>meta ${pct(est.d.ciclo.meta)}</small></div>
       <div ${m.ano ? '' : 'data-kpi="livre" role="button" tabindex="0"'}><span>Sobra do mês</span><b class="${(m.pLivre || 0) < 0 ? 'neg' : ''}">${pct(m.pLivre)}</b><small>${est.soPct ? 'resultado sem destino' : brl0(m.saldoLivre)}</small></div></div>
-    <p class="nota">Só entra o que já foi realizado. Compras no cartão contam no mês da fatura.</p>`;
+    <p class="nota">Só entra o que já foi realizado. Compras no cartão contam no mês da fatura.</p>` : ''}`;
 }
 
 // ---------------- TELA MÊS (o antigo painel)
