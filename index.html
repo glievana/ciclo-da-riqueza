@@ -324,6 +324,15 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .sug-box small{display:block;color:var(--ouro);font-size:11.5px;font-weight:700;letter-spacing:.04em;margin-bottom:4px}
 #lmais{margin-top:12px;border-top:1px solid var(--linha);padding-top:4px}#lmais summary{cursor:pointer;color:var(--ouro);font-size:14px;font-weight:600;padding:8px 0;list-style:none}
 #lmais summary::before{content:'+ '}#lmais[open] summary::before{content:'− '}
+.ia-lanc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--linha);border-radius:14px;padding:12px 10px;background:var(--grafite2);color:var(--marfim);font:inherit;font-size:14.5px;cursor:pointer}
+.btn2 svg{width:22px;height:22px;color:var(--ouro)}.ia-status{margin:4px 0 0;font-size:13.5px;color:var(--ouro)}
+.sug-box.ia{border-style:solid;border-color:rgba(79,179,122,.6);background:rgba(79,179,122,.06)}.sug-box.ia small:first-child{color:var(--ok)}
+.vm-ia{display:block;margin-top:4px;font-size:11.5px;color:var(--cinza)}
+.entrada-rapida .perguntar{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}.entrada-rapida .perguntar span{display:flex;flex-direction:column}
+.resposta-ia small{display:block;color:var(--ok);font-size:11.5px;font-weight:700;letter-spacing:.04em;margin-bottom:6px}.resposta-ia p{margin:0 0 8px;font-size:15px}
+#pq{width:100%;background:var(--carvao);border:1px solid var(--linha);border-radius:14px;padding:12px;color:var(--marfim);font:inherit;resize:vertical}
+#folha .chips [data-sug]{border:1px solid var(--linha);background:var(--grafite2);border-radius:999px;padding:7px 12px;font-size:13.5px;color:var(--marfim);text-align:left}
 .demo-faixa{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 16px;background:#2A2116;border-bottom:1px solid rgba(228,167,60,.35);color:var(--ouro);font-size:12.5px}
 .demo-faixa button{background:none;border:1px solid rgba(228,167,60,.5);color:var(--ouro);border-radius:999px;padding:4px 10px;font:inherit;cursor:pointer;flex:none}
 .demo-op{display:block;width:100%;text-align:left;background:#191613;border:1px solid var(--linha);border-radius:16px;padding:14px 16px;margin-top:12px;color:var(--marfim);font:inherit;cursor:pointer}
@@ -351,6 +360,23 @@ const API = (() => { try { return localStorage.getItem('cr_api'); } catch (x) { 
 const DEMO = /[?&]demo/.test(location.search);
 const LS = DEMO ? { k: 'crd_chave', nome: 'crd_nome', resp: 'crd_resp', dados: 'crd_dados', pct: 'cr_so_pct', cen: 'crd_cen' }
   : { k: 'cr_chave', nome: 'cr_nome', resp: 'cr_resp', dados: 'cr_dados', pct: 'cr_so_pct' };
+// IA: endereço da função no Supabase e chave pública (anon). Vazio = IA desligada e botões escondidos.
+const IA_URL_PADRAO = '', IA_ANON_PADRAO = '';
+(function configurarIaPeloLink() {   // teste antes de publicar: ?ia=<url da função>&iak=<chave anon>
+  try { const q = new URLSearchParams(location.search), u = q.get('ia'), k = q.get('iak');
+    if (u && /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/ia$/.test(u)) { localStorage.setItem('cr_ia_url', u); if (k) localStorage.setItem('cr_ia_anon', k); }
+    if (q.get('ia') === 'off') { localStorage.removeItem('cr_ia_url'); localStorage.removeItem('cr_ia_anon'); }
+  } catch (x) {}
+})();
+const IA = { url: (() => { try { return localStorage.getItem('cr_ia_url'); } catch (x) { return null; } })() || IA_URL_PADRAO,
+  anon: (() => { try { return localStorage.getItem('cr_ia_anon'); } catch (x) { return null; } })() || IA_ANON_PADRAO };
+const iaOn = () => !!IA.url;
+async function ia(acao, corpo) {
+  const h = { 'Content-Type': 'application/json' }; if (IA.anon) { h.Authorization = 'Bearer ' + IA.anon; h.apikey = IA.anon; }
+  const r = await fetch(IA.url, { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ acao }, corpo)) });
+  const j = await r.json().catch(() => ({ ok: false, erro: 'Resposta inválida da IA' }));
+  if (!j.ok) throw new Error(j.erro || 'A IA não respondeu'); return j;
+}
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -381,6 +407,9 @@ const ico = {
   relogio: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   fila: '<rect x="4" y="3.5" width="16" height="6" rx="2"/><path d="M6 13.5h12M8 17.5h8"/>',
   grafico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  camera: '<rect x="3" y="6.5" width="18" height="13.5" rx="3"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   balanca: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="m5 8-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/>',
 };
 const svg = (n, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico[n]}</svg>`;
@@ -543,6 +572,7 @@ function render() {
   $('#main').innerHTML = telas[est.tela]();
   if (est.tela === 'mes') { const b = $('#busca'); if (b) b.oninput = () => { est.busca = b.value; est.listaN = 40; $('#lancs').innerHTML = listaLanc(); }; }
   const at2 = $('#atalho'); if (at2) at2.onclick = () => irPara('mes');
+  if (est.tela === 'ciclo') iaVeredito();
 }
 
 // ---------------- regras (iguais às da planilha)
@@ -673,7 +703,29 @@ function vereditoMes(m) {
   const lista = acoes.slice(0, 3).map((h, j) => h.replace('<i>#</i>', `<i>${j + 1}</i>`)).join('');
   return `<div class="cartao veredito-mes vm-${cls}"><div class="sub">${atual ? 'Como está ' + nomeMes(k, true) : 'Como fechou ' + nomeMes(k, true)}</div>
     <div class="num grande ${cls === 'ok' ? 'ok' : cls === 'neg' ? 'neg' : ''}">${valor}<small> ${livre < 0 ? 'no vermelho' : 'de sobra'}</small></div>
-    <p class="vm-txt">${texto}</p>${lista ? `<div class="vm-rot">O que fazer agora</div>${lista}` : ''}</div>`;
+    <p class="vm-txt" data-vm="${k}">${(iaOn() && iaTextoCache(k, m)) || texto}</p>${iaOn() ? '<small class="vm-ia" id="vmia">' + (iaTextoCache(k, m) ? 'explicado pela IA' : '') + '</small>' : ''}${lista ? `<div class="vm-rot">O que fazer agora</div>${lista}` : ''}</div>`;
+}
+function numerosVeredito(m) {
+  const d = est.d, R = m.receita || 1, k = m.mes, meses = d.meses.map(x => x.mes), i = meses.indexOf(k), ant = meses.slice(Math.max(0, i - 3), i).filter(x => d.gastos[x]);
+  const g = d.gastos[k] || {}, media = c => ant.length ? ant.reduce((s2, x) => s2 + ((d.gastos[x] || {})[c] || 0), 0) / ant.length : 0;
+  const cats = Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c, v]) => ({ categoria: c, ciclo: (d.listas.cicloPadrao || {})[c] || '', valor: Math.round(v), media3meses: Math.round(media(c)) }));
+  const r0 = v => Math.round(v || 0), p0 = v => Math.round((v || 0) / R * 1000) / 10;
+  return { receita: r0(m.receita), padraoDeVida: r0(m.padrao), padraoPct: p0(m.padrao), euMereco: r0(m.euMereco), euMerecoPct: p0(m.euMereco), investido: r0((m.investimento || 0) + (m.alavancagem || 0)),
+    investidoPct: p0((m.investimento || 0) + (m.alavancagem || 0)), metaPct: Math.round(d.ciclo.meta * 100), sobraDoMes: r0(m.saldoLivre), semCiclo: r0(m.aClassificar),
+    mesAtual: k === d.mesAtual, diasRestantes: k === d.mesAtual ? Math.max(0, new Date(+k.slice(0, 4), +k.slice(5), 0).getDate() - +d.geradoEm.slice(8, 10)) : 0, maioresCategorias: cats };
+}
+const iaChave = (k, m) => 'cr_iav_' + (DEMO ? 'd' + localStorage.getItem(LS.cen) + '_' : '') + k + '_' + JSON.stringify(numerosVeredito(m)).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
+function iaTextoCache(k, m) { try { return esc(localStorage.getItem(iaChave(k, m)) || ''); } catch (x) { return ''; } }
+function iaVeredito() {
+  const el = $('[data-vm]'); if (!el || !iaOn() || est.per === 'ano') return;
+  const m = cicloPer(); if (!m || m.mes !== el.dataset.vm || !m.receita) return;
+  const chave = iaChave(m.mes, m); try { if (localStorage.getItem(chave)) return; } catch (x) { return; }
+  const ult = (iaVeredito.ult = iaVeredito.ult || {}); if (Date.now() - (ult[m.mes] || 0) < 5 * 60e3) return; ult[m.mes] = Date.now();
+  const p = cfgApp() ? cfgApp().pessoas.map(x => x.nome).join(' e ') : 'Adna e Gabriel';
+  ia('veredito', { mes: nomeMes(m.mes, true) + '/' + m.mes.slice(0, 4), nomes: p, numeros: numerosVeredito(m) }).then(j => {
+    if (!j.texto) return; try { localStorage.setItem(chave, j.texto); } catch (x) {}
+    const el2 = $('[data-vm="' + m.mes + '"]'); if (el2) { el2.textContent = j.texto; const t = $('#vmia'); if (t) t.textContent = 'explicado pela IA'; }
+  }).catch(() => {});
 }
 function telaCiclo() {
   const m = cicloPer(); if (!m) return '<p class="nota">A aba Ciclo da planilha ainda não está publicada.</p>';
@@ -898,6 +950,8 @@ function abrirLanc() {
   const seg = (nome, ops, val) => `<div class="seg" role="group" aria-label="${nome}">${ops.map(o => `<button type="button" data-g="${nome}" data-v="${esc(o)}" aria-pressed="${o === val}">${esc(nome === 'resp' ? rotResp(o) : o)}</button>`).join('')}</div>`;
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Novo lançamento</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
     <form id="fn">${seg('tipo', ['Despesa', 'Receita'], novo.tipo)}
+    ${iaOn() ? `<div class="ia-lanc"><label class="btn2"><input type="file" id="lfoto" accept="image/*" capture="environment" hidden>${svg('camera', 1.8)}Foto da nota</label>
+      ${window.SpeechRecognition || window.webkitSpeechRecognition ? `<button type="button" class="btn2" id="lvoz">${svg('mic', 1.8)}Falar o gasto</button>` : ''}</div><p class="ia-status" id="liast" hidden></p>` : ''}
     <div class="campo"><label for="lv">Valor</label><input id="lv" class="valor-in" inputmode="decimal" placeholder="R$ 0,00" required></div>
     <div class="campo"><label for="ld">Descrição</label><input id="ld" maxlength="120" autocomplete="off" placeholder="${novo.tipo === 'Receita' ? 'Ex.: salário, freela' : 'Ex.: ifood, mercado, farmácia'}" required></div>
     <div class="sug-lanc" id="lsug">${resumoLanc()}</div>
@@ -921,6 +975,8 @@ function abrirLanc() {
     $('#lsug').innerHTML = resumoLanc();
   });
   $('#lmais').ontoggle = () => { novo.mais = $('#lmais').open; };
+  if ($('#lfoto')) $('#lfoto').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) lerNotaIA(f); e.target.value = ''; };
+  if ($('#lvoz')) $('#lvoz').onclick = falarGastoIA;
   $('#ld').oninput = () => { clearTimeout(abrirLanc.t); abrirLanc.t = setTimeout(sugerirLanc, 220); };
   $('#lsug').onclick = e => { if (e.target.closest('[data-abre]')) { $('#lmais').open = true; novo.mais = true; $('#lmais').scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
   $('#lv').oninput = e => { const n = e.target.value.replace(/\D/g, ''); e.target.value = n ? 'R$ ' + (+n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; };
@@ -937,6 +993,12 @@ function mostrarFolha(rotulo) {
 }
 // resumo do que será lançado (categoria, ciclo, pagamento); toque abre as opções
 function resumoLanc() {
+  if (novo.ia && novo.cat) {
+    const forma = ($('#lf') && $('#lf').value) || novo.forma;
+    return `<div class="sug-box ia" data-abre role="button" tabindex="0"><small>LIDO PELA IA · CONFIRA ANTES DE LANÇAR</small>
+      <div>${esc(novo.cat)} ${novo.tipo === 'Despesa' && novo.ciclo ? `<span class="tag ${novo.ciclo === 'Eu mereço' ? 'rubi' : 'ouro'}">${esc(novo.ciclo)}</span>` : ''} · ${esc(String(forma).replace('Cartão ', ''))}${novo.iaParc > 1 ? ' · ' + novo.iaParc + 'x' : ''}</div>
+      ${novo.iaDuvida ? `<small class="sub" style="letter-spacing:0;font-weight:400;color:var(--risco)">${esc(novo.iaDuvida)}</small>` : '<small class="sub" style="letter-spacing:0;font-weight:400">Toque para trocar qualquer campo.</small>'}</div>`;
+  }
   if (!novo.cat) return `<p class="nota" style="margin:0">Digite a descrição: o app sugere categoria e ciclo pelas compras anteriores. <button type="button" class="link-ouro" data-abre>Escolher</button></p>`;
   const forma = ($('#lf') && $('#lf').value) || novo.forma;
   const tag = c => `<span class="tag ${c === 'Eu mereço' ? 'rubi' : c === FORA ? '' : 'ouro'}">${esc(c)}</span>`;
@@ -963,7 +1025,52 @@ function sugerirLanc() {
   $('#folha').querySelectorAll('[data-g="cat"],[data-g="ciclo"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === novo[b.dataset.g]));
   $('#lsug').innerHTML = resumoLanc();
 }
-function novoLanc() { Object.assign(novo, { cat: '', ciclo: '', manual: false, sugN: 0, mais: false }); abrirLanc(); }
+function novoLanc() { Object.assign(novo, { cat: '', ciclo: '', manual: false, sugN: 0, mais: false, ia: false, iaDuvida: '', iaParc: 1 }); abrirLanc(); }
+// ---------------- IA no lançamento: lê a foto ou a fala e preenche; a pessoa confere e toca em Lançar
+function iaStatus(t) { const el = $('#liast'); if (!el) return; el.hidden = !t; el.textContent = t || ''; }
+function contextoIA() { const d = est.d; return { listas: { despesa: d.listas.despesa, receita: d.listas.receita, formas: d.listas.formas, cicloPadrao: d.listas.cicloPadrao || {} },
+  hoje: d.geradoEm.slice(0, 10), quem: localStorage.getItem(LS.nome) || '' }; }
+async function lancarComIA(corpo, aguardando) {
+  iaStatus(aguardando);
+  try {
+    const j = await ia('lancar', Object.assign(contextoIA(), corpo)), l = j.lancamento || {};
+    if (l.tipo && l.tipo !== novo.tipo) { novo.tipo = l.tipo; abrirLanc(); }
+    const d = est.d, cats = novo.tipo === 'Receita' ? d.listas.receita : d.listas.despesa;
+    if (l.valor > 0) $('#lv').value = 'R$ ' + (+l.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+    if (l.descricao) $('#ld').value = String(l.descricao).slice(0, 120);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(l.data || '')) $('#lt').value = l.data;
+    if (cats.includes(l.categoria)) novo.cat = l.categoria;
+    if (novo.tipo === 'Despesa' && CICLOS_DESP.concat([FORA]).includes(l.ciclo)) novo.ciclo = l.ciclo;
+    const lf = $('#lf'); if (lf && [...lf.options].some(o => o.value === l.forma)) { lf.value = l.forma; novo.forma = l.forma; }
+    $('#lpc').hidden = !(/^Cartão/.test(lf.value) && novo.tipo === 'Despesa');
+    const np = Math.max(1, Math.min(12, +l.parcelas || 1)); if (!$('#lpc').hidden) $('#lp').value = String(np);
+    Object.assign(novo, { ia: true, manual: true, sugN: 0, iaDuvida: l.duvida || '', iaParc: $('#lpc').hidden ? 1 : np });
+    $('#folha').querySelectorAll('[data-g="cat"],[data-g="ciclo"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === novo[b.dataset.g]));
+    $('#lsug').innerHTML = resumoLanc(); iaStatus('');
+    toast('Confira e toque em Lançar');
+  } catch (x) { iaStatus('Não deu para ler: ' + (x.message || 'sem conexão') + '. Preencha à mão.'); }
+}
+function lerNotaIA(arquivo) {
+  const img = new Image(), url = URL.createObjectURL(arquivo);
+  iaStatus('Preparando a foto…');
+  img.onload = () => {
+    const max = 1400, k = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    URL.revokeObjectURL(url);
+    lancarComIA({ imagem: { tipo: 'image/jpeg', base64: cv.toDataURL('image/jpeg', 0.82).split(',')[1] } }, 'Lendo a nota…');
+  };
+  img.onerror = () => iaStatus('Não deu para abrir a foto.');
+  img.src = url;
+}
+function falarGastoIA() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+  const r = new SR(); r.lang = 'pt-BR'; r.interimResults = false; r.maxAlternatives = 1;
+  iaStatus('Ouvindo… fale o gasto. Ex.: "58 reais no iFood no cartão Nubank"');
+  r.onresult = e => { const t = e.results[0][0].transcript; $('#ld').value = t; lancarComIA({ texto: t }, 'Entendendo: "' + t + '"…'); };
+  r.onerror = () => iaStatus('Não ouvi. Toque em Falar o gasto e tente de novo.');
+  r.onend = () => { const el = $('#liast'); if (el && /^Ouvindo/.test(el.textContent)) iaStatus(''); };
+  r.start();
+}
 function abrirLancManter() { const v = $('#lv').value, ds = $('#ld').value, f = $('#lf').value, t = $('#lt').value; novo.forma = f; abrirLanc(); $('#lv').value = v; $('#ld').value = ds; $('#lt').value = t; }
 function fecharLanc() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -1173,13 +1280,48 @@ function abrirPeloLink() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-acao]'); if (!b) return;
-  if (b.dataset.acao === 'fila') abrirFila(); else if (b.dataset.acao === 'simular') abrirSimular();
+  if (b.dataset.acao === 'fila') abrirFila(); else if (b.dataset.acao === 'simular') abrirSimular(); else if (b.dataset.acao === 'perguntar') abrirPergunta();
 });
 function entradaRapida() {
   const f = est.d.fila, n = f ? f.total : 0;
   return `<div class="entrada-rapida">
     <button type="button" data-acao="simular">${svg('balanca', 1.8)}Antes de comprar<small>o impacto no ciclo</small></button>
-    <button type="button" data-acao="fila" class="${n ? 'pend' : ''}">${svg('fila', 1.8)}${n ? `<span><b>${n}</b> sem ciclo</span>` : 'Classificar'}<small>${n ? 'resolver em 1 toque cada' : 'tudo classificado'}</small></button></div>`;
+    <button type="button" data-acao="fila" class="${n ? 'pend' : ''}">${svg('fila', 1.8)}${n ? `<span><b>${n}</b> sem ciclo</span>` : 'Classificar'}<small>${n ? 'resolver em 1 toque cada' : 'tudo classificado'}</small></button>
+    ${iaOn() ? `<button type="button" data-acao="perguntar" class="perguntar">${svg('chat', 1.8)}<span>Perguntar ao Ciclo<small>"quanto gastamos de delivery este ano?"</small></span></button>` : ''}</div>`;
+}
+
+// ---------------- PERGUNTAR AO CICLO (IA responde sobre os números do próprio usuário)
+function resumoParaIA() {
+  const d = est.d, ate = d.mesAtual, desde = d.meses.map(m => m.mes).filter(m => m <= ate).slice(-6)[0] || ate;
+  const r0 = v => v == null ? null : Math.round(v);
+  return {
+    hoje: d.geradoEm.slice(0, 10), metaInvestimentoPct: Math.round(d.ciclo.meta * 100),
+    ciclosPorMes: d.ciclo.meses.filter(m => m.mes >= desde && m.mes <= ate).map(m => ({ mes: m.mes, receita: r0(m.receita), padraoDeVida: r0(m.padrao), euMereco: r0(m.euMereco), investimento: r0(m.investimento), alavancagem: r0(m.alavancagem), sobraDoMes: r0(m.saldoLivre), semCiclo: r0(m.aClassificar) })),
+    gastosPorCategoria: Object.fromEntries(Object.entries(d.gastos).filter(([m]) => m >= desde && m <= ate)),
+    parcelasEmAberto: (d.parcelas || []).map(p => ({ compra: p.desc, cartao: p.cartao, valor: p.valor, faltam: p.restantes, ultima: p.ultima })),
+    lancamentos: todosLanc().filter(x => x.comp >= desde && x.comp <= ate && x.status !== 'A realizar').slice(0, 500).map(x => [x.data, x.desc, x.tipo, x.valor, x.cat, x.ciclo, x.forma.replace('Cartão ', '')]),
+    formatoLancamentos: ['data', 'descricao', 'tipo', 'valor', 'categoria', 'ciclo', 'forma'],
+  };
+}
+function abrirPergunta(pre) {
+  const sug = ['Quanto gastamos de delivery nos últimos 3 meses?', 'Por que este mês está assim?', 'Qual gasto mais cresceu?', 'Quando acabam as parcelas?'];
+  $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Perguntar ao Ciclo</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+    <form id="fp"><div class="campo"><label for="pq">Sua pergunta sobre os números de vocês</label><textarea id="pq" rows="2" maxlength="400" placeholder="Ex.: quanto gastamos com mercado este ano?">${esc(pre || '')}</textarea></div>
+    <div class="chips" style="margin-top:8px">${sug.map(t => `<button type="button" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <button class="btn" type="submit" id="pb">Perguntar</button></form>
+    <div id="pr"></div>
+    <p class="nota">A pergunta e um resumo dos números dos últimos meses vão para a IA só para gerar a resposta. Os valores do ciclo continuam calculados pelo app. Conteúdo educativo: não recomenda investimentos.</p>`;
+  $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+  $('#folha').querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('#pq').value = b.dataset.sug; $('#fp').requestSubmit(); });
+  $('#fp').onsubmit = async e => {
+    e.preventDefault(); const q = $('#pq').value.trim(); if (!q) return;
+    const b = $('#pb'); b.disabled = true; b.textContent = 'Pensando…'; $('#pr').innerHTML = '';
+    try { const j = await ia('pergunta', { pergunta: q, resumo: resumoParaIA() });
+      $('#pr').innerHTML = `<div class="cartao resposta-ia"><small>RESPOSTA DA IA · CONFIRA OS NÚMEROS NO APP</small>${esc(j.texto).split(/\n+/).map(t => `<p>${t}</p>`).join('')}</div>`;
+    } catch (x) { $('#pr').innerHTML = `<p class="erro">Não deu para responder: ${esc(x.message || 'sem conexão')}.</p>`; }
+    b.disabled = false; b.textContent = 'Perguntar';
+  };
+  mostrarFolha('Perguntar ao Ciclo'); $('#folha').scrollTop = 0;
 }
 
 // ---------------- SAÚDE DOS DADOS (dá para confiar nos números de hoje?)
