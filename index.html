@@ -564,6 +564,7 @@ function abrirConvite() {
       if (r.error) throw new Error(r.error.message); if (!r.data.ok) throw new Error(r.data.erro);
       const link = location.origin + location.pathname + '?convite=' + r.data.codigo;
       const txt = 'Criei nosso Ciclo da Riqueza para cuidarmos do dinheiro juntos. Entre por este link e crie sua conta: ' + link;
+      try { localStorage.setItem('cr_convite_feito', '1'); } catch (x) {}
       b.textContent = 'Convite pronto';
       $('#pout').innerHTML = `<div class="cartao"><p style="margin:0 0 8px;word-break:break-all">${esc(link)}</p>
         <a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Enviar pelo WhatsApp</a>
@@ -1718,16 +1719,22 @@ function abrirPeloLink() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-acao]'); if (!b) return;
-  if (b.dataset.acao === 'fila') abrirFila(); else if (b.dataset.acao === 'simular') abrirSimular(); else if (b.dataset.acao === 'perguntar') abrirPergunta(); else if (b.dataset.acao === 'importar') abrirImportar();
+  if (b.dataset.acao === 'fila') abrirFila(); else if (b.dataset.acao === 'simular') abrirSimular(); else if (b.dataset.acao === 'perguntar') abrirPergunta(); else if (b.dataset.acao === 'importar') abrirImportar(); else if (b.dataset.acao === 'convidar') abrirConvite();
 });
+function cardConvite() {   // casal escolhido nas 5 perguntas e ainda sem convite: atalho no Início
+  try { if (!contaOn() || !localStorage.getItem('cr_conta_user') || localStorage.getItem('cr_papel') || localStorage.getItem('cr_convite_feito')) return '';
+    const c = cfgApp(); if (!c || !c.pessoas || c.pessoas.length < 2) return '';
+    return `<button type="button" data-acao="convidar" class="perguntar">${svg('chat', 1.8)}<span>Convidar ${esc(c.pessoas[1].nome || 'parceiro(a)')}<small>envie o link pelo WhatsApp para usarem juntos</small></span></button>`;
+  } catch (x) { return ''; }
+}
 function entradaRapida(semFila) {
   const f = est.d.fila, n = f ? f.total : 0;
-  if (semFila) return `<div class="entrada-rapida">
+  if (semFila) return `<div class="entrada-rapida">${cardConvite()}
     <button type="button" data-acao="simular">${svg('balanca', 1.8)}Antes de comprar<small>o impacto no ciclo</small></button>
     <button type="button" data-acao="categorias">${svg('grafico', 1.8)}Categorias<small>onde o dinheiro foi</small></button>
     ${iaOn() ? `<button type="button" data-acao="perguntar" class="perguntar">${svg('chat', 1.8)}<span>Perguntar ao Ciclo<small>"quanto gastamos de delivery este ano?"</small></span></button>` : ''}
     <button type="button" data-acao="importar" class="perguntar">${svg('importar', 1.8)}<span>Importar extrato<small>arquivo OFX ou CSV do app do banco</small></span></button></div>`;
-  return `<div class="entrada-rapida">
+  return `<div class="entrada-rapida">${cardConvite()}
     <button type="button" data-acao="simular">${svg('balanca', 1.8)}Antes de comprar<small>o impacto no ciclo</small></button>
     <button type="button" data-acao="fila" class="${n ? 'pend' : ''}">${svg('fila', 1.8)}${n ? `<span><b>${n}</b> sem ciclo</span>` : 'Classificar'}<small>${n ? 'resolver em 1 toque cada' : 'tudo classificado'}</small></button>
     ${iaOn() ? `<button type="button" data-acao="perguntar" class="perguntar">${svg('chat', 1.8)}<span>Perguntar ao Ciclo<small>"quanto gastamos de delivery este ano?"</small></span></button>` : ''}
