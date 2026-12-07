@@ -344,7 +344,7 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .bc-barra.estourou{box-shadow:inset -6px 0 0 var(--neg)}
 .bc-leg{display:flex;flex-wrap:wrap;gap:8px;font-size:13.5px;color:var(--marfim)}.bc-leg span{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--linha);border-radius:999px;background:var(--grafite2)}
 .bc-leg span.clic::after{content:'›';margin-left:6px;color:var(--ouro)}.bc-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
-.vm-alerta{margin:8px 0 0;font-size:13px;color:var(--risco)}
+.vm-alerta{margin:8px 0 0;font-size:13px;color:var(--risco)}.vm-proj{margin:8px 0 0;font-size:14px;color:var(--marfim)}
 .prox-mes{display:flex;gap:14px;align-items:center;width:100%;text-align:left;color:inherit;font:inherit}.prox-mes>b{font-size:30px;font-weight:800;flex:none}
 .prox-mes span{font-size:14.5px}.prox-mes em{display:block;font-style:normal;color:var(--ouro);font-weight:600;margin-top:4px}
 .demo-faixa{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 16px;background:#2A2116;border-bottom:1px solid rgba(228,167,60,.35);color:var(--ouro);font-size:12.5px}
@@ -722,6 +722,7 @@ function vereditoMes(m) {
   return `<div class="cartao veredito-mes vm-${cls}"><div class="sub">${atual ? 'Como está ' + nomeMes(k, true) : 'Como fechou ' + nomeMes(k, true)}</div>
     <div class="num grande ${cls === 'ok' ? 'ok' : cls === 'neg' ? 'neg' : ''}">${valor}<small> ${livre < 0 ? 'no vermelho' : 'de sobra'}</small></div>
     ${(m.pClassificar || 0) >= 0.1 ? `<p class="vm-alerta">${pct(m.pClassificar)} da receita ainda está sem ciclo: o resultado pode mudar depois de classificar.</p>` : ''}
+    ${atual ? (() => { const fx = (d.fixas[k] || []).filter(f => !(f.pago > 0) && f.previsto > 0), falta = fx.reduce((s2, f) => s2 + f.previsto, 0); return falta > 0.5 ? `<p class="vm-proj">Ainda falta${fx.length === 1 ? '' : 'm'} ${fx.length} conta${fx.length === 1 ? '' : 's'} fixa${fx.length === 1 ? '' : 's'} (${est.soPct ? pct(falta / R) + ' da receita' : brl0(falta)}): o mês deve fechar em <b class="${livre - falta < 0 ? 'neg' : 'ok'}">${est.soPct ? pct((livre - falta) / R) : brl0(livre - falta)}</b>.</p>` : ''; })() : ''}
     <p class="vm-txt" data-vm="${k}">${(iaOn() && iaTextoCache(k, m)) || texto}</p>${iaOn() ? '<small class="vm-ia" id="vmia">' + (iaTextoCache(k, m) ? 'explicado pela IA' : '') + '</small>' : ''}${lista ? `<div class="vm-rot">O que fazer agora</div>${lista}` : ''}</div>`;
 }
 function numerosVeredito(m) {
