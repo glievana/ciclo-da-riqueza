@@ -573,7 +573,7 @@ function caixa(x, y, w, h, tipo, titulo, sub, p, v) {
   const cor = { ouro: '#E4A73C', rubi: '#D04A3F', neutro: '#9A9187', cheio: '#E4A73C' }[tipo], cheio = tipo === 'cheio';
   const txt = cheio ? '#0D0C0B' : '#F3EDE3', sb = cheio ? '#3A2A0E' : '#9A9187';
   const linha2 = v != null && !est.soPct ? brl0(v) : sub;
-  const cic = { 'PADRÃO DE VIDA': 'Padrão de vida', 'INVESTIMENTO': 'Investimento', 'ALAVANCAGEM': 'Alavancagem', 'EU MEREÇO': 'Eu mereço' }[titulo];
+  const cic = { 'PADRÃO DE VIDA': 'Padrão de vida', 'INVESTIMENTO': 'Investimento', 'ALAVANCAGEM': 'Alavancagem', 'EU MEREÇO': 'Eu mereço', 'DÍVIDAS': 'Dívidas' }[titulo];
   return `<g ${cic ? `data-cic="${cic}" class="clic"` : ''}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${cheio ? cor : '#191613'}" stroke="${cor}" stroke-width="${cheio ? 0 : 1.6}"/>
     <text class="tt" x="${x + 14}" y="${y + 25}" fill="${txt}">${titulo}</text><text class="st" x="${x + 14}" y="${y + 45}" fill="${sb}">${esc(linha2)}</text>
     ${p != null ? `<text class="pv" x="${x + w - 12}" y="${y + 47}" text-anchor="end" fill="${cheio ? '#0D0C0B' : cor === '#9A9187' ? '#F3EDE3' : cor}">${p}</text>` : ''}</g>`;
@@ -600,7 +600,7 @@ function diagrama(m) {
     ${caixa(bx, 94, bw, 58, 'rubi', 'PADRÃO DE VIDA', 'custo mensal da vida', fut ? null : pct(m.pCusto), m.padrao)}
     ${caixa(bx, 180, bw, 58, 'ouro', 'RESULTADO', 'o que sobra', fut ? null : pct(m.pResultado), m.resultado)}
     ${pv && !m.investimento ? caixa(18, 284, 168, 60, 'ouro', 'INVESTIMENTO', 'meta do desafio', pct(m.meta), null) : caixa(18, 284, 168, 60, 'ouro', 'INVESTIMENTO', 'ativos', fut ? null : pct(div(m.investimento)), m.investimento)}
-    ${caixa(196, 284, 166, 60, 'neutro', 'DÍVIDAS', 'uso do crédito', null, null)}
+    ${(() => { const dv = fut || pv ? null : dividasMes(m.mes); return caixa(196, 284, 166, 60, 'neutro', 'DÍVIDAS', 'uso do crédito', dv && R ? pct(dv.total / R) : null, dv ? dv.total : null); })()}
     ${caixa(18, 394, 168, 60, 'ouro', 'ALAVANCAGEM', 'crédito → ativo', fut ? null : pct(div(m.alavancagem)), m.alavancagem)}
     ${caixa(196, 394, 166, 60, 'rubi', 'EU MEREÇO', 'consumo', fut ? null : pct(m.pEuMereco), m.euMereco)}</svg>`;
 }
@@ -1353,7 +1353,18 @@ function extratoCategoria(cat, k) {
   const itens = todosLanc().filter(x => x.cat === cat && x.comp === k && x.tipo !== 'Receita');
   abrirExtrato({ titulo: cat, sub: 'Despesas de ' + nomeMes(k, true), itens, vazio: 'Nada nesta categoria no mês.' });
 }
+// dívidas do mês: parcelas de compras parceladas e pagamentos de empréstimo/financiamento.
+// Já contam no ciclo de cada compra; aqui aparecem juntas para mostrar o peso do crédito na receita.
+const ehDivida = x => x.tipo === 'Despesa' && x.status !== 'A realizar' && (!!x.parcela || /empr[eé]stimo|financiamento/i.test((x.desc || '') + ' ' + (x.cat || '')));
+function dividasMes(k) { const itens = todosLanc().filter(x => x.comp === k && ehDivida(x)); return { itens, total: itens.reduce((s2, x) => s2 + x.valor, 0) }; }
 function extratoCiclo(ciclo, k) {
+  if (ciclo === 'Dívidas') {
+    const dv = dividasMes(k), mc = cicloPer(), aPagar = (est.d.parcelas || []).reduce((s2, p) => s2 + p.valor * (p.restantes || 0), 0), ult = est.d.livresEm;
+    abrirExtrato({ titulo: 'Dívidas', sub: 'Parcelas e empréstimos pagos em ' + nomeMes(k, true), itens: dv.itens, vazio: 'Nenhuma parcela ou empréstimo neste mês.',
+      porCat: true, receita: mc && mc.mes === k ? mc.receita : 0, ciclo: 'Dívidas',
+      aviso: `Essas compras já contam no ciclo de cada uma (padrão de vida ou eu mereço); aqui aparecem juntas para mostrar quanto da receita já vai para o crédito.${aPagar > 0 ? ` Ainda faltam ${est.soPct ? 'parcelas' : brl0(aPagar) + ' em parcelas'} nos próximos meses${ult ? ', a última em ' + nomeMes(ult, true) + '/' + ult.slice(0, 4) : ''}.` : ''}` });
+    return;
+  }
   const fut = k > est.d.mesAtual;
   const itens = todosLanc().filter(x => x.ciclo === ciclo && x.comp === k && (fut || x.status !== 'A realizar'));
   const mc = cicloPer();

@@ -17,7 +17,7 @@
       fixas: [
         ['Aluguel', 'Moradia', 10, 1850, 'Pix/Conta'], ['Condomínio', 'Moradia', 10, 480, 'Boleto'], ['Financiamento do carro', 'Carro', 20, 690, 'Boleto'],
         ['Conta de luz', 'Contas da casa', 15, 230, 'Débito automático'], ['Internet e celular', 'Contas da casa', 12, 180, 'Débito automático'],
-        ['Parcela do empréstimo', 'Outros', 18, 380, 'Débito automático']],
+        ['Parcela do empréstimo', 'Empréstimos', 18, 380, 'Débito automático']],
       variaveis: [
         // desc, cat, ciclo, valor médio, vezes no mês, forma (0/1 = cartões), resp
         ['Supermercado', 'Mercado', 'Padrão de vida', 265, 4, 0, 'Casal'], ['Posto de combustível', 'Combustível', 'Padrão de vida', 150, 3, 1, 'Ele'],
@@ -209,10 +209,10 @@
         return { prazo, aportMin: r2(apMin), saldoMin: sMin, liqMin: r2(sMin - (sMin - apMin) * 0.15), aportMax: r2(investidoHoje + C.invest.aporteMax * n), saldoMax: sMax }; }),
       projecao: Array.from({ length: 17 }, (_, i) => ({ mes: somaMes(mesAtual, i), min: fv(i, C.invest.aporteMin), max: fv(i, C.invest.aporteMax) })) };
 
-    const despesa = ['Mercado', 'Farmácia/Saúde', 'Combustível', 'Carro', 'Transporte', 'Moradia', 'Contas da casa', 'Casa/Utilidades', 'Restaurante/Delivery', 'Lazer', 'Assinaturas', 'Vestuário/Beleza', 'Educação', 'Presentes', 'Eletrônicos', 'Investimentos', 'Outros'];
+    const despesa = ['Mercado', 'Farmácia/Saúde', 'Combustível', 'Carro', 'Transporte', 'Moradia', 'Contas da casa', 'Casa/Utilidades', 'Restaurante/Delivery', 'Lazer', 'Assinaturas', 'Vestuário/Beleza', 'Educação', 'Presentes', 'Eletrônicos', 'Empréstimos', 'Investimentos', 'Outros'];
     const cicloPadrao = { Mercado: 'Padrão de vida', 'Farmácia/Saúde': 'Padrão de vida', Combustível: 'Padrão de vida', Carro: 'Padrão de vida', Transporte: 'Padrão de vida', Moradia: 'Padrão de vida',
       'Contas da casa': 'Padrão de vida', 'Casa/Utilidades': 'Padrão de vida', 'Restaurante/Delivery': 'Eu mereço', Lazer: 'Eu mereço', Assinaturas: 'Eu mereço', 'Vestuário/Beleza': 'Eu mereço',
-      Educação: 'Alavancagem', Presentes: 'Eu mereço', Eletrônicos: 'Eu mereço', Investimentos: 'Investimento', Outros: 'A classificar', 'Salário (ele)': 'Receita', 'Salário (ela)': 'Receita', '13º/Férias': 'Receita', 'Outras receitas': 'Receita' };
+      Educação: 'Alavancagem', Presentes: 'Eu mereço', Eletrônicos: 'Eu mereço', Empréstimos: 'Padrão de vida', Investimentos: 'Investimento', Outros: 'A classificar', 'Salário (ele)': 'Receita', 'Salário (ela)': 'Receita', '13º/Férias': 'Receita', 'Outras receitas': 'Receita' };
 
     const ordenado = L.filter(x => x.comp <= mesAtual || x.tipo !== 'Receita').sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : b.linha - a.linha);
     const fila = L.filter(x => x.ciclo === 'A classificar').map(x => ({ linha: x.linha, data: x.data, desc: x.desc, cat: x.cat, tipo: x.tipo, forma: x.forma, valor: x.valor, comp: x.comp,
