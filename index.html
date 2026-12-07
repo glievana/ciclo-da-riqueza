@@ -388,6 +388,7 @@ const LS = DEMO ? { k: 'crd_chave', nome: 'crd_nome', resp: 'crd_resp', dados: '
 // IA: endereço da função no Supabase e chave pública (anon). Vazio = IA desligada e botões escondidos.
 // ================================================================ CONTA PRÓPRIA (Supabase Auth: e-mail e senha ou Google)
 // Vazio = login antigo da planilha. Para testar antes de publicar: ?conta=<url do projeto>&contak=<chave anon>; ?conta=off desliga.
+const GOOGLE_ON = /[?&]google\b/.test(location.search); // liga quando o provedor Google estiver configurado no Supabase
 const CONTA_URL_PADRAO = 'https://snmdluuxneqgvvwocwkg.supabase.co', CONTA_ANON_PADRAO = 'sb_publishable_3SIPRUKt-2-m1UVr3x5E8g_qTerMZdQ';
 const TERMOS_VERSAO = '1.0';   // sobe quando o Alcionei aprovar (1.0): quem aceitou a versão antiga aceita de novo
 (function configurarContaPeloLink() {
@@ -434,7 +435,7 @@ async function telaConta(modo, aviso) {
     <img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1>
     ${quem ? `<p class="convite-faixa"><b>${esc(quem)}</b> convidou você para cuidarem do dinheiro juntos.</p>` : `<p>Para onde vai a sua receita: padrão de vida, investimento ou consumo. Use sozinho ou em casal.</p>`}
     <h2 class="conta-t">${titulo}</h2>
-    ${modo !== 'esqueci' ? `<button type="button" class="btn google" id="cgoogle"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.6-.2-2.3H12v4.4h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1-3.7 1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>Continuar com Google</button>
+    ${modo !== 'esqueci' && GOOGLE_ON ? `<button type="button" class="btn google" id="cgoogle"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.6-.2-2.3H12v4.4h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1-3.7 1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>Continuar com Google</button>
       <div class="ou"><span>ou com e-mail</span></div>` : ''}
     <form id="fc" autocomplete="on" novalidate>
       ${modo === 'criar' ? `<input id="cnome" name="name" autocomplete="given-name" placeholder="Seu nome" aria-label="Seu nome" maxlength="30" required>` : ''}
