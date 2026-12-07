@@ -388,7 +388,7 @@ const LS = DEMO ? { k: 'crd_chave', nome: 'crd_nome', resp: 'crd_resp', dados: '
 // IA: endereço da função no Supabase e chave pública (anon). Vazio = IA desligada e botões escondidos.
 // ================================================================ CONTA PRÓPRIA (Supabase Auth: e-mail e senha ou Google)
 // Vazio = login antigo da planilha. Para testar antes de publicar: ?conta=<url do projeto>&contak=<chave anon>; ?conta=off desliga.
-const CONTA_URL_PADRAO = '', CONTA_ANON_PADRAO = '';
+const CONTA_URL_PADRAO = 'https://snmdluuxneqgvvwocwkg.supabase.co', CONTA_ANON_PADRAO = 'sb_publishable_3SIPRUKt-2-m1UVr3x5E8g_qTerMZdQ';
 const TERMOS_VERSAO = '1.0';   // sobe quando o Alcionei aprovar (1.0): quem aceitou a versão antiga aceita de novo
 (function configurarContaPeloLink() {
   try {
@@ -572,7 +572,7 @@ function abrirConvite() {
   };
   mostrarFolha('Usar em casal');
 }
-const IA_URL_PADRAO = '', IA_ANON_PADRAO = '';
+const IA_URL_PADRAO = 'https://snmdluuxneqgvvwocwkg.supabase.co/functions/v1/ia', IA_ANON_PADRAO = 'sb_publishable_3SIPRUKt-2-m1UVr3x5E8g_qTerMZdQ';
 (function configurarIaPeloLink() {   // teste antes de publicar: ?ia=<url da função>&iak=<chave anon>
   try { const q = new URLSearchParams(location.search), u = q.get('ia'), k = q.get('iak');
     if (u && /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/ia$/.test(u)) { localStorage.setItem('cr_ia_url', u); if (k) localStorage.setItem('cr_ia_anon', k); }
