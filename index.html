@@ -140,7 +140,7 @@ main{padding:4px 14px calc(100px + var(--safe-b));max-width:520px;margin:0 auto}
 .cc::after{content:"";position:absolute;right:-50px;top:-50px;width:170px;height:170px;border-radius:50%;border:24px solid rgba(228,167,60,.07)}
 .cc .nome{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
 .cc .nome i{width:10px;height:10px;border-radius:3px}
-.cc.inter .nome i{background:#E4A73C} .cc.nubank .nome i{background:#F2CF86}
+#cqtd{flex-wrap:nowrap} #cqtd button{min-width:0;padding-left:2px;padding-right:2px} .cc.inter .nome i{background:#E4A73C} .cc.nubank .nome i{background:#F2CF86}
 .cc .valor{font-family:var(--tit);font-size:30px;font-weight:800;margin:10px 0 2px}
 .cc .info{font-size:13px;color:var(--cinza)}
 
@@ -1068,10 +1068,10 @@ function telaMes() {
     ${pd && res && res.sobra < 0 && pd.v >= 0 ? `<div class="cartao"><div class="sub">Para fechar o mês no zero (faltam ${pd.dias} dias)</div><div class="num neg" style="font-size:26px;font-weight:800;margin:4px 0">Cortar ou adiar ${brl0(-res.sobra)}</div><p class="sub" style="margin:0">Os gastos já passaram da receita do mês. Adiem compras e "eu mereço" até a próxima receita.</p></div>` : pd ? (pd.v < 0 ? `<div class="cartao"><div class="sub">${(res ? res.sobra : m.sobra) < 0 ? 'Para fechar o mês no zero' : 'Para manter o aporte mínimo'} (faltam ${pd.dias} dias)</div><div class="num neg" style="font-size:26px;font-weight:800;margin:4px 0">Cortar ou adiar ${brl0((res ? res.sobra : m.sobra) < 0 ? -(res ? res.sobra : m.sobra) : -pd.v * pd.dias)}</div><p class="sub" style="margin:0">${(res ? res.sobra : m.sobra) < 0 ? 'Os gastos já passaram da receita do mês.' : 'A receita cobre os gastos, mas não sobra o aporte mínimo.'} Adiem compras e "eu mereço" até a próxima receita.</p></div>`
       : `<div class="cartao"><div class="sub">Cabe de gasto por dia até o fim do mês (${pd.dias} dias)</div><div class="num ${pd.c}" style="font-size:30px;font-weight:800;margin:4px 0">${brl(pd.v)}</div>${statusHtml(pd.c, pd.t)}</div>`) : ''}
     ${receitasMes(k)}
-    ${secao('fat', 'Faturas que vencem', brl((cm.inter || 0) + (cm.nubank || 0)), (() => {
-      const vs = [[0, 'inter'], [1, 'nubank']].filter(([n, q]) => cartaoAtivo(n) && cm[q] > 0).map(([n, q]) => ({ n: curtoCartao(n), dia: d.cartoes.venc[q], foi: venceu(k, d.cartoes.venc[q]) }));
+    ${secao('fat', 'Faturas que vencem', brl(totalCartoesMes(k)), (() => {
+      const vs = cartoesMes(k).filter(x => x.v > 0).map(x => ({ n: x.nome, dia: x.venc, foi: venceu(k, x.venc) }));
       const prox = vs.filter(x => !x.foi).sort((a, b) => a.dia - b.dia)[0];
-      return !vs.length ? '' : prox ? `<em class="risco">${esc(prox.n)} vence dia ${prox.dia}</em>` : '<em>todas já venceram</em>'; })(), `<div class="cartao" style="margin-top:10px"><ul class="lista">${cartaoAtivo(0) ? linhaFatura('inter', cm.inter, d.cartoes.venc.inter, d.cartoes.limites.inter, k) : ''}${cartaoAtivo(1) ? linhaFatura('nubank', cm.nubank, d.cartoes.venc.nubank, d.cartoes.limites.nubank, k) : ''}${!cartaoAtivo(0) && !cartaoAtivo(1) ? '<li class="sub">Nenhum cartão de crédito configurado.</li>' : ''}</ul></div>`)}
+      return !vs.length ? '' : prox ? `<em class="risco">${esc(prox.n)} vence dia ${prox.dia}</em>` : '<em>todas já venceram</em>'; })(), `<div class="cartao" style="margin-top:10px"><ul class="lista">${cartoesMes(k).map(x => linhaFatura(x.q, x.v, x.venc, x.lim, k)).join('') || '<li class="sub">Nenhum cartão de crédito configurado. Dá para incluir em Olá › Ajustar configuração.</li>'}</ul></div>`)}
     ${secao('fix', 'Contas fixas', brl(totFix), fxFalta ? `<em class="${fxAtras ? 'neg' : 'risco'}">${fxFalta} a pagar${fxAtras ? ' · ' + fxAtras + ' atrasada' + (fxAtras > 1 ? 's' : '') : ''}</em>` : (fx.length ? '<em class="ok">todas pagas</em>' : ''), `<div class="cartao" style="margin-top:10px"><ul class="lista">${fx.map((f, i) => {
       const pago = f.pago > 0, atras = !pago && k === d.mesAtual && f.dia && +d.geradoEm.slice(8, 10) > f.dia;
       return `<li class="clic" data-fixa="${i}"><span class="marca ${pago ? 'ok' : atras ? 'neg' : ''}">${svg(pago ? 'check' : 'relogio')}</span>
@@ -1136,12 +1136,24 @@ const piloto = () => !!cfgApp();
 const nomesCartao = () => (est.d && est.d.cartoes && est.d.cartoes.nomes) || ['Cartão Inter', 'Cartão Nubank'];
 const curtoCartao = i => nomesCartao()[i].replace(/^Cartão\s+/, '');
 const cartaoAtivo = i => !piloto() || !!(cfgApp().cartoes || [])[i];
-const formaDoCartao = qual => nomesCartao()[qual === 'inter' ? 0 : 1];
+const cartoesExtras = () => (est.d && est.d.cartoes && est.d.cartoes.extras) || [];
+const formaDoCartao = qual => /^x\d+$/.test(qual) ? (cartoesExtras()[+qual.slice(1)] || {}).nome : nomesCartao()[qual === 'inter' ? 0 : 1];
+const nomeCartaoQ = qual => /^x\d+$/.test(qual) ? String(formaDoCartao(qual) || '').replace(/^Cartão\s+/, '') : curtoCartao(qual === 'inter' ? 0 : 1);
+const COR_EXTRA = ['#8FA7B3', '#A8C39A', '#D9A0A0', '#9E8FC2', '#B8B0A0', '#C98A2B'];
+// todos os cartões do mês k: os 2 da planilha + os extras (3º em diante), no mesmo formato
+function cartoesMes(k) {
+  const d = est.d, c = d.cartoes, cm = c.meses.find(x => x.mes === k) || {}, out = [];
+  if (cartaoAtivo(0)) out.push({ q: 'inter', nome: curtoCartao(0), v: cm.inter || 0, lanc: cm.interLanc, lim: c.limites.inter, venc: c.venc.inter, fech: c.fech.inter });
+  if (cartaoAtivo(1)) out.push({ q: 'nubank', nome: curtoCartao(1), v: cm.nubank || 0, lanc: cm.nuLanc, lim: c.limites.nubank, venc: c.venc.nubank, fech: c.fech.nubank });
+  cartoesExtras().forEach((x, i) => out.push({ q: 'x' + i, nome: String(x.nome).replace(/^Cartão\s+/, ''), v: (x.meses || {})[k] || 0, lanc: ((x.meses || {})[k] || 0) > 0, lim: x.limite, venc: x.venc, fech: x.fech, cor: COR_EXTRA[i % COR_EXTRA.length] }));
+  return out;
+}
+const totalCartoesMes = k => cartoesMes(k).reduce((s, x) => s + x.v, 0);
 const rotResp = v => { const p = piloto() ? cfgApp().pessoas : null; if (!p) return v; return v === 'Ele' ? (p[0] || {}).nome || v : v === 'Ela' ? (p[1] || {}).nome || v : v; };
 const respOps = () => !piloto() ? est.d.listas.resp : cfgApp().pessoas.length > 1 ? ['Ele', 'Ela', 'Casal'] : ['Ele'];
 const venceu = (k, venc) => k < est.d.mesAtual || (k === est.d.mesAtual && +venc > 0 && +est.d.geradoEm.slice(8, 10) > +venc);
 function linhaFatura(qual, v, venc, lim, k) {
-  const nome = curtoCartao(qual === 'inter' ? 0 : 1);
+  const nome = esc(nomeCartaoQ(qual));
   const p = lim ? v / lim * 100 : 0, c = p >= 90 ? 'neg' : p >= 70 ? 'risco' : 'ok';
   return `<li class="clic" data-ext="${qual}" data-k="${k}"><span class="marca">${svg('cartao')}</span><span class="t"><b>${nome}</b><small>${venceu(k, venc) ? 'Venceu' : 'Vence'} dia ${venc} de ${nomeMes(k, true)} · ${p.toFixed(0)}% do limite</small>
     <div class="barra"><i class="${c}" style="width:${Math.min(100, p)}%"></i></div></span><span class="v">${brl(v)}<small>ver compras</small></span><span class="seta-d">›</span></li>`;
@@ -1160,26 +1172,28 @@ function listaLanc() {
 // ---------------- TELA CARTÕES
 function telaCartoes() {
   const d = est.d, k = mesK(), c = d.cartoes, cm = c.meses.find(x => x.mes === k) || {};
-  const cartao = (cls, nome, v, lanc, lim, venc, fech) => {
+  const cartao = (cls, nome, v, lanc, lim, venc, fech, cor) => {
     const p = lim ? v / lim * 100 : 0, cl = p >= 90 ? 'neg' : p >= 70 ? 'risco' : 'ok';
-    return `<div class="cc ${cls} clic" data-ext="${cls}" data-k="${k}" role="button" tabindex="0"><div class="nome"><i></i>${nome}<span class="ver-ext">Ver compras ›</span></div><div class="valor">${brl(v)}</div>
+    return `<div class="cc ${cls} clic" data-ext="${cls}" data-k="${k}" role="button" tabindex="0"><div class="nome"><i${cor ? ` style="background:${cor}"` : ''}></i>${nome}<span class="ver-ext">Ver compras ›</span></div><div class="valor">${brl(v)}</div>
       <div class="info">${lanc ? 'Fatura de ' + nomeMes(k, true) : 'Só parcelas já assumidas'} · ${venceu(k, venc) ? 'venceu' : 'vence'} dia ${venc}</div>
       <div class="barra"><i class="${cl}" style="width:${Math.min(100, p)}%"></i></div>
       <div class="info" style="margin-top:6px">${p.toFixed(1).replace('.', ',')}% do limite · fecha dia ${fech}</div></div>`;
   };
-  const max = Math.max(...c.meses.map(x => x.total), 1), W = 340, H = 150, bw = W / c.meses.length;
+  const ex = cartoesExtras(), exMes = m => ex.map(x => (x.meses || {})[m] || 0);
+  const max = Math.max(...c.meses.map(x => x.total + exMes(x.mes).reduce((s, v) => s + v, 0)), 1), W = 340, H = 150, bw = W / c.meses.length;
   const barras = c.meses.map((x, i) => {
-    const hi = x.inter / max * (H - 24), hn = x.nubank / max * (H - 24), xx = i * bw + bw * .18, w = bw * .64;
-    return `<g opacity="${x.mes === k ? 1 : .5}"><rect x="${xx}" y="${H - 18 - hi}" width="${w}" height="${hi}" rx="3" fill="#E4A73C"/>
-      <rect x="${xx}" y="${H - 18 - hi - hn}" width="${w}" height="${hn}" rx="3" fill="#F2CF86"/><text x="${xx + w / 2}" y="${H - 4}" text-anchor="middle">${MES[+x.mes.slice(5) - 1]}</text></g>`;
+    const xx = i * bw + bw * .18, w = bw * .64; let y = H - 18;
+    const pil = [[x.inter, '#E4A73C'], [x.nubank, '#F2CF86'], ...exMes(x.mes).map((v, j) => [v, COR_EXTRA[j % COR_EXTRA.length]])].map(([v, cor]) => { const h = v / max * (H - 24); if (h <= 0) return ''; y -= h; return `<rect x="${xx}" y="${y}" width="${w}" height="${h}" rx="3" fill="${cor}"/>`; }).join('');
+    return `<g opacity="${x.mes === k ? 1 : .5}">${pil}<text x="${xx + w / 2}" y="${H - 4}" text-anchor="middle">${MES[+x.mes.slice(5) - 1]}</text></g>`;
   }).join('');
   const par = d.parcelas.slice().sort((a, b) => b.valor * b.restantes - a.valor * a.restantes);
   return `${cartaoAtivo(0) ? cartao('inter', esc(curtoCartao(0)), cm.inter || 0, cm.interLanc, c.limites.inter, c.venc.inter, c.fech.inter) : ''}
     ${cartaoAtivo(1) ? cartao('nubank', esc(curtoCartao(1)), cm.nubank || 0, cm.nuLanc, c.limites.nubank, c.venc.nubank, c.fech.nubank) : ''}
-    ${!cartaoAtivo(0) && !cartaoAtivo(1) ? '<div class="cartao"><p class="sub" style="margin:0">Nenhum cartão de crédito configurado. Dá para incluir em Olá › Ajustar configuração.</p></div>' : ''}
+    ${cartoesMes(k).filter(x => /^x/.test(x.q)).map(x => cartao(x.q, esc(x.nome), x.v, x.lanc, x.lim, x.venc, x.fech, x.cor)).join('')}
+    ${!cartoesMes(k).length ? '<div class="cartao"><p class="sub" style="margin:0">Nenhum cartão de crédito configurado. Dá para incluir em Olá › Ajustar configuração.</p></div>' : ''}
     <div class="bloco-t"><h2>Faturas nos próximos meses</h2></div>
     <div class="cartao" style="margin-top:10px"><svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Faturas por mês">${barras}</svg>
-      <div class="leg">${cartaoAtivo(0) ? `<span><i style="background:#E4A73C"></i>${esc(curtoCartao(0))}</span>` : ''}${cartaoAtivo(1) ? `<span><i style="background:#F2CF86"></i>${esc(curtoCartao(1))}</span>` : ''}</div></div>
+      <div class="leg">${cartaoAtivo(0) ? `<span><i style="background:#E4A73C"></i>${esc(curtoCartao(0))}</span>` : ''}${cartaoAtivo(1) ? `<span><i style="background:#F2CF86"></i>${esc(curtoCartao(1))}</span>` : ''}${ex.map((x, j) => `<span><i style="background:${COR_EXTRA[j % COR_EXTRA.length]}"></i>${esc(String(x.nome).replace(/^Cartão\s+/, ''))}</span>`).join('')}</div></div>
     <div class="bloco-t"><h2>Parcelas a realizar</h2><span class="sub">livres em ${d.livresEm ? nomeMes(d.livresEm, true) + '/' + d.livresEm.slice(0, 4) : '—'}</span></div>
     <div class="cartao" style="margin-top:10px"><ul class="lista">${par.map((x, i) => `<li class="clic" data-parc="${d.parcelas.indexOf(x)}"><span class="t"><b>${esc(x.desc)}</b><small>${x.cartao.replace('Cartão ', '')} · faltam ${x.restantes} · última em ${x.ultima ? nomeMes(x.ultima) : '—'}</small></span>
       <span class="v">${brl(x.valor)}<small>${brl0(x.valor * x.restantes)} no total</small></span><span class="seta-d">›</span></li>`).join('') || '<li class="sub">Nenhuma parcela em aberto.</li>'}</ul></div>`;
@@ -1268,7 +1282,7 @@ function abrirLanc() {
   const cats = novo.tipo === 'Receita' ? d.listas.receita : d.listas.despesa;
   if (!cats.includes(novo.cat)) { novo.cat = ''; novo.ciclo = novo.tipo === 'Receita' ? 'Receita' : (CICLOS_DESP.includes(novo.ciclo) ? novo.ciclo : ''); }
   const ciclos = (d.listas.ciclos || ['Receita', 'Padrão de vida', 'Investimento', 'Alavancagem', 'Eu mereço']).filter(c => novo.tipo === 'Receita' ? (c === 'Receita' || c === FORA) : c !== 'Receita');
-  const formas = d.listas.formas.filter(f => !/^Cartão/.test(f) || (piloto() && !cfgApp().pluggy && nomesCartao().indexOf(f) >= 0 && cartaoAtivo(nomesCartao().indexOf(f))));
+  const formas = d.listas.formas.filter(f => !/^Cartão/.test(f) || (piloto() && !cfgApp().pluggy && (nomesCartao().indexOf(f) >= 0 ? cartaoAtivo(nomesCartao().indexOf(f)) : cartoesExtras().some(x => x.nome === f))));
   const seg = (nome, ops, val) => `<div class="seg" role="group" aria-label="${nome}">${ops.map(o => `<button type="button" data-g="${nome}" data-v="${esc(o)}" aria-pressed="${o === val}">${esc(nome === 'resp' ? rotResp(o) : o)}</button>`).join('')}</div>`;
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Novo lançamento</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
     <form id="fn">${seg('tipo', ['Despesa', 'Receita'], novo.tipo)}
@@ -1845,7 +1859,7 @@ function abrirSaude() {
     $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Sua configuração</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
       <div class="cartao"><ul class="lista">
         <li><span class="t">Quem usa<small>${esc(c.pessoas.map(x => x.nome).join(' e '))}</small></span></li>
-        <li><span class="t">Salários na agenda<small>${c.salarios.length ? esc(c.salarios.map(x => 'dia ' + x.dia + ': ' + brl(x.valor)).join(' · ')) : 'nenhum'}</small></span></li>
+        <li><span class="t">Receitas que se repetem<small>${c.salarios.length ? esc(c.salarios.map(x => (x.desc ? x.desc + ', ' : '') + 'dia ' + x.dia + ': ' + brl(x.valor)).join(' · ')) : 'nenhuma'}</small></span></li>
         <li><span class="t">Cartões<small>${c.cartoes.length ? esc(c.cartoes.map(x => x.nome + ' (fecha ' + x.fech + ', vence ' + x.venc + ')').join(' · ')) : 'nenhum'}</small></span></li>
         <li><span class="t">Contas fixas<small>${c.fixas.length ? esc(c.fixas.map(x => x.nome).join(', ')) : 'nenhuma'}</small></span></li>
         <li><span class="t">Meta de investimento<small>${pct(est.d.ciclo ? est.d.ciclo.meta : c.meta)} da receita</small></span></li></ul></div>
@@ -1983,7 +1997,7 @@ function dataLonga(s) {
 function extratoCartao(qual, k) {
   const forma = formaDoCartao(qual);
   const itens = todosLanc().filter(x => x.forma === forma && (x.fatura || x.comp) === k);
-  abrirExtrato({ titulo: 'Fatura ' + curtoCartao(qual === 'inter' ? 0 : 1), sub: 'Vence em ' + nomeMes(k, true), itens,
+  abrirExtrato({ titulo: 'Fatura ' + nomeCartaoQ(qual), sub: 'Vence em ' + nomeMes(k, true), itens,
     vazio: 'Nenhuma compra nesta fatura ainda.', aviso: k > est.d.mesAtual ? 'Fatura futura: mostra as parcelas já assumidas e o que entrou até agora.' : '' });
 }
 function extratoCategoria(cat, k) {
@@ -2112,18 +2126,10 @@ function mascaraMoeda(el) { el.oninput = e => { const n = e.target.value.replace
 function telaConfig(editar) {
   const d = est.d, c = d.config || {}, cats = d.listas.despesa;
   const p = c.pessoas || [], sal = c.salarios || [], cc = c.cartoes || [], fx = c.fixas || [];
-  const salDe = i => sal.filter(x => x.pessoa === i && !x.desc), extras = sal.filter(x => x.desc);
+  // receitas que se repetem: lista livre (nome, valor, dia, de quem); salário sem nome ganha o nome padrão
+  const recIni = sal.length ? sal.map(x => Object.assign({}, x, { desc: x.desc || ('Salário' + (p[x.pessoa] && p.length > 1 ? ' ' + p[x.pessoa].nome : '') + (sal.filter(y => y.pessoa === x.pessoa && !y.desc).length > 1 ? ' – parte ' + (sal.filter(y => y.pessoa === x.pessoa && !y.desc).indexOf(x) + 1) : '')) }))
+    : editar ? [] : [{ dia: 5, pessoa: 0 }];
   const metaAt = c.meta || 0.1;
-  const blocoSal = i => {
-    const ss = salDe(i), dois = ss.length > 1;
-    return `<div class="cfg-pessoa" data-pessoa="${i}" ${i === 1 && p.length < 2 ? 'hidden' : ''}>
-      <h3 class="cfg-h3" id="cfg-nome-sal-${i}">${esc((p[i] || {}).nome || (i ? 'Segunda pessoa' : 'Você'))}</h3>
-      <div class="cfg-linha"><div class="campo"><label>Dia em que cai</label><input type="number" inputmode="numeric" min="1" max="31" class="cfg-dia" value="${(ss[0] || {}).dia || 5}"></div>
-        <div class="campo"><label>Valor líquido</label><input inputmode="decimal" class="cfg-val" placeholder="R$ 0,00" value="${moedaTxt((ss[0] || {}).valor)}"></div></div>
-      <label class="cfg-check"><input type="checkbox" class="cfg-2p" ${dois ? 'checked' : ''}> Recebo em duas partes (adiantamento ou vale)</label>
-      <div class="cfg-linha cfg-p2" ${dois ? '' : 'hidden'}><div class="campo"><label>Dia da 2ª parte</label><input type="number" inputmode="numeric" min="1" max="31" class="cfg-dia" value="${(ss[1] || {}).dia || 20}"></div>
-        <div class="campo"><label>Valor da 2ª parte</label><input inputmode="decimal" class="cfg-val" placeholder="R$ 0,00" value="${moedaTxt((ss[1] || {}).valor)}"></div></div></div>`;
-  };
   const blocoCartao = i => `<div class="cfg-cartao" data-c="${i}" ${i < Math.max(cc.length, editar ? 0 : 1) ? '' : 'hidden'}>
       <div class="campo"><label>Banco do cartão ${i + 1}</label><input class="cfg-cn" maxlength="25" placeholder="Ex.: Nubank, Itaú, Inter" value="${esc((cc[i] || {}).nome || '')}"></div>
       <div class="cfg-linha"><div class="campo"><label>Fecha dia</label><input type="number" inputmode="numeric" min="1" max="31" class="cfg-cf" value="${(cc[i] || {}).fech || ''}"></div>
@@ -2143,17 +2149,15 @@ function telaConfig(editar) {
       <div class="campo"><label for="cn0">Seu nome</label><input id="cn0" maxlength="30" value="${esc((p[0] || {}).nome || '')}" required></div>
       <label class="cfg-check"><input type="checkbox" id="ccasal" ${p.length > 1 ? 'checked' : ''}> Vamos usar em casal</label>
       <div class="campo" id="cn1b" ${p.length > 1 ? '' : 'hidden'}><label for="cn1">Nome da outra pessoa</label><input id="cn1" maxlength="30" value="${esc((p[1] || {}).nome || '')}"></div>
-      <h2 class="cfg-h2">2. Salários</h2>
-      <p class="nota">O app cria a receita prevista de cada mês. Quando cair, é só tocar em Recebi.</p>
-      ${blocoSal(0)}${blocoSal(1)}
-      <h3 class="cfg-h3">Outras receitas que se repetem</h3>
-      <p class="nota">Aluguel recebido, pensão, pró-labore, bico fixo… Entram todo mês como receita prevista.</p>
+      <h2 class="cfg-h2">2. Receitas que se repetem</h2>
+      <p class="nota">Salário, adiantamento, vale, pró-labore, aluguel recebido, pensão… Dê o nome que fizer sentido para você. O app cria a receita prevista de cada mês e, quando cair, é só tocar em Recebi.</p>
       <div id="cextras"></div>
-      <button type="button" class="btn claro" id="cmaisrec" style="margin-top:10px">Adicionar outra receita</button>
+      <button type="button" class="btn claro" id="cmaisrec" style="margin-top:10px">Adicionar receita</button>
       <p class="nota" style="margin-top:10px">Receita que varia (Uber, comissão, venda)? Lance quando entrar: toque no + e escolha Receita, ou em Mês › Receitas do mês.</p>
       <h2 class="cfg-h2">3. Cartões de crédito</h2>
-      <div class="seg" role="group" aria-label="Quantos cartões" id="cqtd">${[0, 1, 2].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === nCart}">${n === 0 ? 'Nenhum' : n === 1 ? '1 cartão' : '2 cartões'}</button>`).join('')}</div>
-      ${blocoCartao(0)}${blocoCartao(1)}
+      <p class="nota">Quantos cartões de crédito vocês usam? Toque em 0 se não usam nenhum. Dá para cadastrar até 8.</p>
+      <div class="seg" role="group" aria-label="Quantos cartões" id="cqtd">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === nCart}">${n}</button>`).join('')}</div>
+      ${[0, 1, 2, 3, 4, 5, 6, 7].map(blocoCartao).join('')}
       <h2 class="cfg-h2">4. Contas fixas do mês</h2>
       <p class="nota">Tudo que se repete todo mês: aluguel, condomínio, luz, financiamento ou aluguel de carro, consórcio, escola… Toque para adicionar ou use "Adicionar outra conta" para qualquer outra. O app mostra o que já foi pago e o que falta.</p>
       <div class="chips" id="csug">${CR_SUG_FIXAS.map(([n, ct]) => `<button type="button" data-n="${esc(n)}" data-c="${esc(ct)}">+ ${esc(n)}</button>`).join('')}</div>
@@ -2171,10 +2175,9 @@ function telaConfig(editar) {
   scrollTo(0, 0);
   const f = $('#fcfg');
   f.querySelectorAll('.cfg-val,.cfg-cl,.cfg-fv,#cinv').forEach(mascaraMoeda);
-  const nomeSal = () => { $('#cfg-nome-sal-0').textContent = $('#cn0').value.trim() || 'Você'; $('#cfg-nome-sal-1').textContent = $('#cn1').value.trim() || 'Segunda pessoa'; };
+  const nomeSal = () => f.querySelectorAll('.cfg-rp').forEach(sel => { sel.options[0].textContent = $('#cn0').value.trim() || 'Você'; sel.options[1].textContent = $('#cn1').value.trim() || 'Outra pessoa'; });
   $('#cn0').oninput = nomeSal; $('#cn1').oninput = nomeSal;
-  $('#ccasal').onchange = e => { $('#cn1b').hidden = !e.target.checked; f.querySelector('[data-pessoa="1"]').hidden = !e.target.checked; f.querySelectorAll('.cfg-rp').forEach(x => x.style.display = e.target.checked ? '' : 'none'); };
-  f.querySelectorAll('.cfg-2p').forEach(cb => cb.onchange = () => { cb.closest('.cfg-pessoa').querySelector('.cfg-p2').hidden = !cb.checked; });
+  $('#ccasal').onchange = e => { $('#cn1b').hidden = !e.target.checked; f.querySelectorAll('.cfg-rp').forEach(x => x.style.display = e.target.checked ? '' : 'none'); };
   $('#cqtd').querySelectorAll('button').forEach(b => b.onclick = () => {
     $('#cqtd').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
     f.querySelectorAll('.cfg-cartao').forEach(x => { x.hidden = +x.dataset.c >= +b.dataset.n; });
@@ -2184,19 +2187,19 @@ function telaConfig(editar) {
   $('#cmais').onclick = () => addFixa({}).querySelector('.cfg-fn').focus();
   const addRec = r => {   // receita fixa extra: descrição, valor, dia e de quem (no casal)
     const el = document.createElement('div'); el.className = 'cfg-fixa cfg-rec';
-    el.innerHTML = `<input class="cfg-rn" maxlength="40" placeholder="Ex.: Aluguel recebido" value="${esc(r.desc || '')}" aria-label="Nome da receita">
+    el.innerHTML = `<input class="cfg-rn" maxlength="40" placeholder="Ex.: Salário, Pró-labore" value="${esc(r.desc || '')}" aria-label="Nome da receita">
       <input inputmode="decimal" class="cfg-rv" placeholder="R$ 0,00" value="${moedaTxt(r.valor)}" aria-label="Valor">
       <input type="number" inputmode="numeric" min="1" max="31" class="cfg-rd" placeholder="Dia" value="${r.dia || ''}" aria-label="Dia em que cai">
       <select class="cfg-rp" aria-label="De quem"><option value="0">${esc($('#cn0').value.trim() || 'Você')}</option><option value="1" ${r.pessoa === 1 ? 'selected' : ''}>${esc(($('#cn1') && $('#cn1').value.trim()) || 'Outra pessoa')}</option></select>
       <button type="button" class="cfg-rm" aria-label="Tirar esta receita">${svg('x', 2.2)}</button>`;
     el.querySelector('.cfg-rp').style.display = $('#ccasal').checked ? '' : 'none';
     el.querySelector('.cfg-rm').onclick = () => el.remove();
+    mascaraMoeda(el.querySelector('.cfg-rv'));
     $('#cextras').appendChild(el); return el;
   };
-  extras.forEach(addRec);
+  recIni.forEach(addRec);
   $('#cmaisrec').onclick = () => {
-    const n = f.querySelectorAll('.cfg-rec').length + [...f.querySelectorAll('.cfg-pessoa')].reduce((a, bl) => a + (bl.hidden ? 0 : bl.querySelector('.cfg-2p').checked ? 2 : 1), 0);
-    if (n >= 8) { toast('Cabem até 8 receitas fixas no total.'); return; }
+    if (f.querySelectorAll('.cfg-rec').length >= 8) { toast('Cabem até 8 receitas que se repetem.'); return; }
     addRec({}).querySelector('.cfg-rn').focus();
   };
   $('#csug').querySelectorAll('button').forEach(b => b.onclick = () => { addFixa({ nome: b.dataset.n, cat: b.dataset.c }).querySelector('.cfg-fv').focus(); b.remove(); });
@@ -2209,18 +2212,13 @@ function telaConfig(editar) {
     if ($('#ccasal').checked) pessoas.push({ nome: $('#cn1').value.trim() });
     if (pessoas.some(x => !x.nome)) { err.textContent = 'Preencha o nome de quem vai usar.'; return; }
     const salarios = [];
-    f.querySelectorAll('.cfg-pessoa').forEach(bl => {
-      const i = +bl.dataset.pessoa; if (i >= pessoas.length) return;
-      const dias = bl.querySelectorAll('.cfg-dia'), vals = bl.querySelectorAll('.cfg-val'), dois = bl.querySelector('.cfg-2p').checked;
-      [0, 1].forEach(j => { if (j === 1 && !dois) return; const v = moedaNum(vals[j].value); if (v > 0) salarios.push({ pessoa: i, dia: +dias[j].value || 1, valor: v }); });
-    });
     for (const r of f.querySelectorAll('.cfg-rec')) {
       const desc = r.querySelector('.cfg-rn').value.trim(), v = moedaNum(r.querySelector('.cfg-rv').value), pes = $('#ccasal').checked ? +r.querySelector('.cfg-rp').value : 0;
       if (!desc && !(v > 0)) continue;
-      if (!desc || !(v > 0)) { err.textContent = 'Preencha nome e valor de cada receita extra (ou tire a linha).'; return; }
+      if (!desc || !(v > 0)) { err.textContent = 'Preencha nome e valor de cada receita (ou tire a linha).'; return; }
       salarios.push({ pessoa: pes, desc, dia: +r.querySelector('.cfg-rd').value || 1, valor: v });
     }
-    if (salarios.length > 8) { err.textContent = 'Cabem até 8 receitas fixas no total. Tire alguma.'; return; }
+    if (salarios.length > 8) { err.textContent = 'Cabem até 8 receitas que se repetem. Tire alguma.'; return; }
     const nC = +$('#cqtd').querySelector('[aria-pressed="true"]').dataset.n, cartoes = [];
     for (let i = 0; i < nC; i++) {
       const bl = f.querySelector(`.cfg-cartao[data-c="${i}"]`), nome = bl.querySelector('.cfg-cn').value.trim();
