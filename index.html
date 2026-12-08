@@ -2119,7 +2119,8 @@ function abrirExtrato(cfg) {
   est.pilha = cfg;
   const painel = cfg.porCat ? painelCatCiclo(cfg) : '';
   const itens = cfg.itens.filter(x => !cfg.filtro || (x.cat || 'Sem categoria') === cfg.filtro).slice().sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : b.linha - a.linha);
-  const total = (cfg.filtro ? cfg.itens : itens).reduce((s, x) => s + (x.tipo === 'Estorno' ? -x.valor : x.valor), 0);
+  const somaL = l => l.reduce((s, x) => s + (x.tipo === 'Estorno' ? -x.valor : x.valor), 0);
+  const total = somaL(itens), totalTudo = somaL(cfg.itens), nMostra = cfg.filtro ? itens.length : cfg.itens.length;
   const porCiclo = {};
   itens.filter(x => x.tipo !== 'Receita').forEach(x => { const c = x.ciclo || 'A classificar'; porCiclo[c] = (porCiclo[c] || 0) + (x.tipo === 'Estorno' ? -x.valor : x.valor); });
   const ciclos = Object.entries(porCiclo).filter(e => Math.abs(e[1]) > 0.004).sort((a, b) => b[1] - a[1]);
@@ -2130,7 +2131,7 @@ function abrirExtrato(cfg) {
     corpo += itemExtrato(x, formas.size > 1);
   });
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>${esc(cfg.titulo)}</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
-    <div class="ext-topo"><div><span class="sub">${esc(cfg.sub || '')}</span><div class="num grande-ext">${brl(total)}</div><span class="sub">${cfg.itens.length} lançamento${cfg.itens.length === 1 ? '' : 's'}${cfg.receita && total > 0 ? ' · ' + pct(total / cfg.receita) + ' da receita' : ''}</span></div></div>
+    <div class="ext-topo"><div><span class="sub">${cfg.filtro ? esc(cfg.filtro) + ' · ' + esc(cfg.sub || '') : esc(cfg.sub || '')}</span><div class="num grande-ext">${brl(total)}</div><span class="sub">${nMostra} lançamento${nMostra === 1 ? '' : 's'}${cfg.receita && total > 0 ? ' · ' + pct(total / cfg.receita) + ' da receita' : ''}${cfg.filtro && totalTudo > 0 ? ' · ' + pct(total / totalTudo) + ' de ' + esc(cfg.titulo) : ''}</span></div></div>
     ${painel}
     ${cfg.filtro ? `<div class="cc-filtro"><span>Mostrando só <b>${esc(cfg.filtro)}</b></span><button type="button" id="ccTodas">Ver todas</button></div>` : ''}
     ${!cfg.porCat && ciclos.length && total > 0 ? `<div class="ext-ciclos">${ciclos.map(([c, v]) => `<div><span>${esc(c)}</span><b class="${c === 'Eu mereço' ? 'neg' : c === 'A classificar' ? '' : 'ouro'}">${pct(v / total)}</b><small>${est.soPct ? '' : brl0(v)}</small></div>`).join('')}</div>` : ''}
@@ -2138,8 +2139,8 @@ function abrirExtrato(cfg) {
     <ul class="lista extrato">${corpo || `<li class="sub">${esc(cfg.vazio || 'Nenhum lançamento.')}</li>`}</ul>
     <p class="nota">Toque em um lançamento para ver tudo e corrigir.</p>`;
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
-  $('#folha').querySelectorAll('[data-cccat]').forEach(b => b.onclick = () => { cfg.filtro = cfg.filtro === b.dataset.cccat ? '' : b.dataset.cccat; cfg.rolagem = $('#folha').scrollTop; abrirExtrato(cfg); });
-  const tb = $('#ccTodas'); if (tb) tb.onclick = () => { cfg.filtro = ''; cfg.rolagem = $('#folha').scrollTop; abrirExtrato(cfg); };
+  $('#folha').querySelectorAll('[data-cccat]').forEach(b => b.onclick = () => { cfg.filtro = cfg.filtro === b.dataset.cccat ? '' : b.dataset.cccat; cfg.rolagem = 0; abrirExtrato(cfg); });
+  const tb = $('#ccTodas'); if (tb) tb.onclick = () => { cfg.filtro = ''; cfg.rolagem = 0; abrirExtrato(cfg); };
   mostrarFolha(cfg.titulo); $('#folha').scrollTop = cfg.rolagem || 0;
 }
 // categorias dentro de uma caixa do ciclo (eu mereço, padrão de vida…)
@@ -2154,11 +2155,11 @@ function painelCatCiclo(cfg) {
   const R = cfg.receita || 0;
   return `<div class="cartao cc-cats"><h3>Categorias em ${esc(cfg.ciclo || cfg.titulo)}</h3>
     <div class="cc-barra" aria-hidden="true">${cats.map(([c, o]) => `<i style="width:${(o.v / tot * 100).toFixed(2)}%;background:${cor(c)}"></i>`).join('')}</div>
-    ${cats.map(([c, o]) => `<div class="dc-cat${cfg.filtro && cfg.filtro !== c ? ' apagado' : ''}" data-cccat="${esc(c)}" role="button" tabindex="0">
+    ${cats.filter(([c]) => !cfg.filtro || cfg.filtro === c).map(([c, o]) => `<div class="dc-cat" data-cccat="${esc(c)}" role="button" tabindex="0">
       <div class="dc-l"><b><i style="background:${cor(c)}"></i>${esc(c)}</b><span class="num">${pct(o.v / tot)}</span></div>
       <div class="dc-trilho"><em style="width:${(o.v / mx * 100).toFixed(1)}%;background:${cor(c)}"></em></div>
       <small>${est.soPct ? '' : brl0(o.v) + ' · '}${o.n} lançamento${o.n === 1 ? '' : 's'}${R ? ' · ' + pct(o.v / R) + ' da receita' : ''}</small></div>`).join('')}
-    <p class="nota" style="margin:8px 0 0">A porcentagem grande é a fatia dentro de ${esc(cfg.ciclo || cfg.titulo)}. Toque numa categoria para ver só as compras dela.</p></div>`;
+    <p class="nota" style="margin:8px 0 0">${cfg.filtro ? 'Toque de novo na categoria ou em Ver todas para voltar.' : `A porcentagem grande é a fatia dentro de ${esc(cfg.ciclo || cfg.titulo)}. Toque numa categoria para ver só as compras dela.`}</p></div>`;
 }
 function dataLonga(s) {
   if (!s) return 'Sem data';
