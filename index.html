@@ -1489,24 +1489,24 @@ function falarRapido() {
     <div id="frtx" hidden><textarea id="frin" rows="2" maxlength="300" placeholder="Toque no microfone do teclado e fale. Ex.: 45 no mercado no Nubank"></textarea><button type="button" class="btn" id="frok">Entender</button></div>
     <div id="frres"></div>`;
   $('#fx').onclick = () => { parar(); fecharLanc(); }; arrastarParaFechar($('#ftopo')); mostrarFolha('Falar o lançamento');
-  const teclado = msg => { $('#frv').hidden = true; $('#frtx').hidden = false; if (msg) $('#frres').innerHTML = `<p class="nota">${esc(msg)}</p>`; $('#frin').focus(); };
+  const teclado = msg => { if (!$('#frv')) return; $('#frv').hidden = true; $('#frtx').hidden = false; if (msg) $('#frres').innerHTML = `<p class="nota">${esc(msg)}</p>`; $('#frin').focus(); };
   $('#frok').onclick = () => { const v = $('#frin').value.trim(); if (v) entenderFala(v); };
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let r = null, texto = '', foi = false;
   function parar() { try { r && r.abort(); } catch (x) {} }
   if (!SR) { teclado('Este navegador não ouve direto. Use o microfone do teclado e toque em Entender.'); return; }
   try { r = new SR(); } catch (x) { teclado(); return; }
   r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-  const enviar = () => { if (foi) return; texto = texto.trim(); if (!texto) return; foi = true; entenderFala(texto); };
+  const enviar = () => { if (foi || !$('#frres')) return; texto = texto.trim(); if (!texto) return; foi = true; entenderFala(texto); };
   r.onresult = e => { texto = Array.from(e.results).map(x => x[0].transcript).join(' '); const el = $('#frt'); if (el) el.textContent = '"' + texto + '"'; if (e.results[e.results.length - 1].isFinal) { try { r.stop(); } catch (x) {} enviar(); } };
   r.onerror = e => { if (foi) return; const c = e && e.error;
     teclado(c === 'not-allowed' || c === 'service-not-allowed' ? 'O navegador não liberou o microfone. Use o microfone do teclado e toque em Entender (no iPhone: Ajustes › Geral › Teclado › Ditado).' : c === 'no-speech' ? 'Não ouvi nada. Fale de novo pelo microfone do teclado.' : ''); };
-  r.onend = () => { if (!foi && texto.trim()) enviar(); else if (!foi && !$('#frv').hidden) teclado('Não ouvi direito. Fale pelo microfone do teclado e toque em Entender.'); };
+  r.onend = () => { if (!foi && texto.trim()) enviar(); else if (!foi && $('#frv') && !$('#frv').hidden) teclado('Não ouvi direito. Fale pelo microfone do teclado e toque em Entender.'); };
   try { r.start(); } catch (x) { teclado(); }
   setTimeout(() => { if (!foi && !texto) parar(); }, 9000);
 }
 async function entenderFala(texto) {
   const d = est.d, res = $('#frres'); if (!res) return;
-  $('#frv').hidden = true; $('#frtx').hidden = true;
+  if ($('#frv')) $('#frv').hidden = true; if ($('#frtx')) $('#frtx').hidden = true;
   res.innerHTML = `<div class="fr-ouv"><p>Entendendo: "${esc(texto)}"…</p></div>`;
   let l;
   try { l = (await ia('lancar', Object.assign(contextoIA(), { texto }))).lancamento || {}; }
