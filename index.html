@@ -174,6 +174,21 @@ main{padding:4px 14px calc(100px + var(--safe-b));max-width:520px;margin:0 auto}
 /* folha de lançamento */
 .veu{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9;opacity:0;pointer-events:none;transition:opacity .25s}
 .veu.on{opacity:1;pointer-events:auto}
+.mm-falar{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--ouro);color:var(--carvao);border:0;border-radius:20px;padding:16px;margin:4px 0 12px;font:inherit;cursor:pointer}
+.mm-falar b{display:block;font-size:17px}.mm-falar small{display:block;font-size:13px;opacity:.8;margin-top:2px}
+.mm-mic{width:52px;height:52px;flex:0 0 52px;border-radius:16px;background:var(--carvao);color:var(--ouro);display:grid;place-items:center}.mm-mic svg{width:28px;height:28px}
+.mm-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mm-t{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:16px;background:var(--carvao);border:1px solid var(--linha);color:var(--marfim);font:inherit;text-align:left;cursor:pointer;min-height:88px}
+.mm-t svg{width:22px;height:22px;color:var(--ouro)}.mm-t b{font-size:15px}.mm-t small{color:var(--cinza);font-size:12px}
+.fr-ouv{text-align:center;padding:18px 8px}.fr-ouv p{margin:10px 0 0}
+.fr-mic{width:76px;height:76px;margin:0 auto;border-radius:50%;background:var(--ouro);color:var(--carvao);display:grid;place-items:center;animation:frpulso 1.4s ease-in-out infinite}.fr-mic svg{width:36px;height:36px}
+@keyframes frpulso{0%,100%{box-shadow:0 0 0 0 rgba(228,167,60,.45)}50%{box-shadow:0 0 0 16px rgba(228,167,60,0)}}
+@media (prefers-reduced-motion:reduce){.fr-mic{animation:none}}
+#frtx textarea{width:100%;box-sizing:border-box;background:var(--carvao);color:var(--marfim);border:1px solid var(--linha);border-radius:14px;padding:12px;font:inherit;font-size:16px;margin:6px 0 10px;resize:none}
+.fr-card{background:var(--carvao);border:1px solid var(--ouro);border-radius:18px;padding:16px;margin:4px 0 12px}.fr-card small{color:var(--cinza);font-size:11px;letter-spacing:.06em}
+.fr-v{font:800 30px var(--tit);margin:4px 0}.fr-v span{font-size:16px;color:var(--cinza)}.fr-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.fr-tags .tag{margin-left:0}.tag.neg{color:var(--rubi);border-color:var(--rubi)}
+.fr-lin{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .folha{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--grafite);border-top:1px solid var(--linha);border-radius:26px 26px 0 0;max-height:92dvh;overflow:auto;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding:10px 18px calc(20px + var(--safe-b));max-width:560px;margin:0 auto}
 .folha.on{transform:none}
 .alca{width:40px;height:5px;border-radius:9px;background:var(--linha);margin:0 auto 12px}
@@ -781,7 +796,15 @@ function montar() {
   $('#olho').onclick = () => { est.soPct = !est.soPct; localStorage.setItem(LS.pct, est.soPct ? '1' : '0'); render(); };
   $('#sync').onclick = () => carregar(true);
   $('#bsair').onclick = () => { if (confirmarSaida()) sair(); };
-  $('#bmais').onclick = novoLanc; $('#veu').onclick = fecharLanc;
+  (() => {   // + abre os atalhos; segurar o + abre direto a despesa
+    const b = $('#bmais'); let t = null, longo = false;
+    const ini = () => { longo = false; clearTimeout(t); t = setTimeout(() => { longo = true; novo.tipo = 'Despesa'; novoLanc(); if (navigator.vibrate) navigator.vibrate(15); }, 550); };
+    const fim = () => clearTimeout(t);
+    b.addEventListener('pointerdown', ini); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, fim));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.onclick = () => { if (longo) { longo = false; return; } abrirMenuMais(); };
+  })();
+  $('#veu').onclick = fecharLanc;
   if (DEMO) {
     $('#raiz').insertAdjacentHTML('afterbegin', `<div class="demo-faixa"><span>Demo: ${esc((window.DEMO_CENARIOS || {})[localStorage.getItem(LS.cen)] || '')} · dados fictícios</span><button type="button" id="dtroca">Trocar casal</button></div>`);
     $('#dtroca').onclick = sair;
@@ -1192,7 +1215,7 @@ function telaCartoes() {
     ${cartaoAtivo(1) ? cartao('nubank', esc(curtoCartao(1)), cm.nubank || 0, cm.nuLanc, c.limites.nubank, c.venc.nubank, c.fech.nubank) : ''}
     ${cartoesMes(k).filter(x => /^x/.test(x.q)).map(x => cartao(x.q, esc(x.nome), x.v, x.lanc, x.lim, x.venc, x.fech, x.cor)).join('')}
     ${!cartoesMes(k).length ? '<div class="cartao"><p class="sub" style="margin:0">Nenhum cartão de crédito configurado. Dá para incluir em Olá › Ajustar configuração.</p></div>' : ''}
-    ${piloto() ? `<button type="button" class="btn2" data-acao="novo-cartao" style="margin-top:10px">${svg('mais', 2.2)}${cartoesMes(k).length ? 'Cadastrar outro cartão' : 'Cadastrar cartão de crédito'}</button>` : ''}
+    ${est.d.cartoes.extras ? `<button type="button" class="btn2" data-acao="novo-cartao" style="margin-top:10px">${svg('mais', 2.2)}${cartoesMes(k).length ? 'Cadastrar outro cartão' : 'Cadastrar cartão de crédito'}</button>` : ''}
     <div class="bloco-t"><h2>Faturas nos próximos meses</h2></div>
     <div class="cartao" style="margin-top:10px"><svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Faturas por mês">${barras}</svg>
       <div class="leg">${cartaoAtivo(0) ? `<span><i style="background:#E4A73C"></i>${esc(curtoCartao(0))}</span>` : ''}${cartaoAtivo(1) ? `<span><i style="background:#F2CF86"></i>${esc(curtoCartao(1))}</span>` : ''}${ex.map((x, j) => `<span><i style="background:${COR_EXTRA[j % COR_EXTRA.length]}"></i>${esc(String(x.nome).replace(/^Cartão\s+/, ''))}</span>`).join('')}</div></div>
@@ -1278,13 +1301,15 @@ function informativo(m) {
 
 // ---------------- LANÇAR
 const novo = { tipo: 'Despesa', cat: '', ciclo: '', forma: 'Pix/Conta', resp: '' };
+// cartões extras (3º em diante) são sempre lançados à mão; os 2 da planilha só quando não vêm do banco
+const formasLanc = () => est.d.listas.formas.filter(f => !/^Cartão/.test(f) || cartoesExtras().some(x => x.nome === f) || (piloto() && !cfgApp().pluggy && nomesCartao().indexOf(f) >= 0 && cartaoAtivo(nomesCartao().indexOf(f))));
 function abrirLanc() {
   const d = est.d; if (!d) return;
   if (!novo.resp || !respOps().includes(novo.resp)) novo.resp = localStorage.getItem(LS.resp) || respOps()[respOps().length - 1];
   const cats = novo.tipo === 'Receita' ? d.listas.receita : d.listas.despesa;
   if (!cats.includes(novo.cat)) { novo.cat = ''; novo.ciclo = novo.tipo === 'Receita' ? 'Receita' : (CICLOS_DESP.includes(novo.ciclo) ? novo.ciclo : ''); }
   const ciclos = (d.listas.ciclos || ['Receita', 'Padrão de vida', 'Investimento', 'Alavancagem', 'Eu mereço']).filter(c => novo.tipo === 'Receita' ? (c === 'Receita' || c === FORA) : c !== 'Receita');
-  const formas = d.listas.formas.filter(f => !/^Cartão/.test(f) || (piloto() && !cfgApp().pluggy && (nomesCartao().indexOf(f) >= 0 ? cartaoAtivo(nomesCartao().indexOf(f)) : cartoesExtras().some(x => x.nome === f))));
+  const formas = formasLanc();
   const seg = (nome, ops, val) => `<div class="seg" role="group" aria-label="${nome}">${ops.map(o => `<button type="button" data-g="${nome}" data-v="${esc(o)}" aria-pressed="${o === val}">${esc(nome === 'resp' ? rotResp(o) : o)}</button>`).join('')}</div>`;
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Novo lançamento</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
     <form id="fn">${seg('tipo', ['Despesa', 'Receita'], novo.tipo)}
@@ -1422,6 +1447,146 @@ function falarGastoIA() {
   try { r.start(); } catch (x) { teclado(); }
   setTimeout(() => { if (!foi && !texto) { try { r.abort(); } catch (x) {} } }, 9000);
 }
+// ---------------- MENU DO + (atalhos) E MICROFONE EM 1 TOQUE
+// Falar: a IA entende a frase e mostra o lançamento pronto; "Salvar" grava como está,
+// "Salvar e conferir depois" grava e manda para a fila Classificar (ciclo em aberto).
+function fixasAPagar() { const d = est.d, k = d.mesAtual; return (d.fixas[k] || []).map((f, i) => ({ f, i })).filter(x => !(x.f.pago > 0) && x.f.previsto > 0); }
+function abrirMenuMais() {
+  const d = est.d; if (!d) return;
+  const fx = piloto() ? fixasAPagar() : [], mc = ((d.ciclo && d.ciclo.meses) || []).find(x => x.mes === d.mesAtual) || {};
+  const falta = d.ciclo ? Math.max(0, d.ciclo.meta * (mc.receita || 0) - (mc.investimento || 0)) : 0;
+  const t = (acao, icone, titulo, sub) => `<button type="button" class="mm-t" data-mm="${acao}">${svg(icone, 1.9)}<b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Lançar</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+    ${iaOn() ? `<button type="button" class="mm-falar" data-mm="falar"><span class="mm-mic">${svg('mic', 2)}</span><span><b>Falar o lançamento</b><small>Ex.: "45 no mercado no Nubank". A IA preenche, você salva.</small></span></button>` : ''}
+    <div class="mm-grade">${t('despesa', 'mais', 'Despesa')}${t('receita', 'mais', 'Receita')}${iaOn() ? t('foto', 'camera', 'Foto da nota', 'a IA lê') : ''}
+      ${fx.length ? t('fixa', 'check', 'Paguei conta fixa', fx.length + ' a pagar') : ''}${t('aporte', 'grafico', 'Investimento', falta > 0.5 ? (est.soPct ? 'falta para a meta' : 'faltam ' + brl0(falta)) : 'aporte do mês')}${t('importar', 'importar', 'Importar extrato', 'OFX, CSV ou PDF')}</div>
+    <p class="nota" style="margin:12px 2px 0">Dica: segure o + para abrir direto uma despesa.</p>`;
+  $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+  $('#folha').querySelectorAll('[data-mm]').forEach(b => b.onclick = () => acaoMenuMais(b.dataset.mm, falta));
+  mostrarFolha('Lançar'); $('#folha').scrollTop = 0;
+}
+function acaoMenuMais(a, falta) {
+  if (a === 'falar') { falarRapido(); return; }
+  if (a === 'despesa' || a === 'receita') { novo.tipo = a === 'receita' ? 'Receita' : 'Despesa'; novoLanc(); return; }
+  if (a === 'foto') {   // abre a câmera no mesmo toque (o celular exige o toque do usuário)
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; novo.tipo = 'Despesa'; novoLanc(); lerNotaIA(f); };
+    inp.click(); return;
+  }
+  if (a === 'aporte') { abrirLancCom(falta > 0.5 ? Math.round(falta * 100) / 100 : 0, 'Investimento'); return; }
+  if (a === 'importar') { abrirImportar(); return; }
+  if (a === 'fixa') {
+    const k = est.d.mesAtual, fx = fixasAPagar();
+    $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Qual conta você pagou?</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+      <div class="cartao" style="margin-top:4px"><ul class="lista">${fx.map(x => `<li class="clic" data-pf="${x.i}"><span class="marca">${svg('relogio')}</span><span class="t"><b>${esc(x.f.nome)}</b><small>${x.f.dia ? 'vence por volta do dia ' + x.f.dia : 'sem dia fixo'}</small></span><span class="v">${brl(x.f.previsto)}<small>Paguei ›</small></span></li>`).join('')}</ul></div>`;
+    $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+    $('#folha').querySelectorAll('[data-pf]').forEach(li => li.onclick = () => { fecharLanc(); pagarFixa(+li.dataset.pf, k); });
+  }
+}
+function falarRapido() {
+  const topo = t => `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>${t}</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>`;
+  $('#folha').innerHTML = topo('Falar o lançamento') + `<div class="fr-ouv" id="frv"><span class="fr-mic" id="frm">${svg('mic', 2)}</span><p id="frt">Ouvindo… fale o gasto ou a receita.</p><p class="nota" id="frex">Ex.: "58 reais de iFood no cartão Nubank", "recebi 300 de comissão"</p></div>
+    <div id="frtx" hidden><textarea id="frin" rows="2" maxlength="300" placeholder="Toque no microfone do teclado e fale. Ex.: 45 no mercado no Nubank"></textarea><button type="button" class="btn" id="frok">Entender</button></div>
+    <div id="frres"></div>`;
+  $('#fx').onclick = () => { parar(); fecharLanc(); }; arrastarParaFechar($('#ftopo')); mostrarFolha('Falar o lançamento');
+  const teclado = msg => { $('#frv').hidden = true; $('#frtx').hidden = false; if (msg) $('#frres').innerHTML = `<p class="nota">${esc(msg)}</p>`; $('#frin').focus(); };
+  $('#frok').onclick = () => { const v = $('#frin').value.trim(); if (v) entenderFala(v); };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let r = null, texto = '', foi = false;
+  function parar() { try { r && r.abort(); } catch (x) {} }
+  if (!SR) { teclado('Este navegador não ouve direto. Use o microfone do teclado e toque em Entender.'); return; }
+  try { r = new SR(); } catch (x) { teclado(); return; }
+  r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  const enviar = () => { if (foi) return; texto = texto.trim(); if (!texto) return; foi = true; entenderFala(texto); };
+  r.onresult = e => { texto = Array.from(e.results).map(x => x[0].transcript).join(' '); const el = $('#frt'); if (el) el.textContent = '"' + texto + '"'; if (e.results[e.results.length - 1].isFinal) { try { r.stop(); } catch (x) {} enviar(); } };
+  r.onerror = e => { if (foi) return; const c = e && e.error;
+    teclado(c === 'not-allowed' || c === 'service-not-allowed' ? 'O navegador não liberou o microfone. Use o microfone do teclado e toque em Entender (no iPhone: Ajustes › Geral › Teclado › Ditado).' : c === 'no-speech' ? 'Não ouvi nada. Fale de novo pelo microfone do teclado.' : ''); };
+  r.onend = () => { if (!foi && texto.trim()) enviar(); else if (!foi && !$('#frv').hidden) teclado('Não ouvi direito. Fale pelo microfone do teclado e toque em Entender.'); };
+  try { r.start(); } catch (x) { teclado(); }
+  setTimeout(() => { if (!foi && !texto) parar(); }, 9000);
+}
+async function entenderFala(texto) {
+  const d = est.d, res = $('#frres'); if (!res) return;
+  $('#frv').hidden = true; $('#frtx').hidden = true;
+  res.innerHTML = `<div class="fr-ouv"><p>Entendendo: "${esc(texto)}"…</p></div>`;
+  let l;
+  try { l = (await ia('lancar', Object.assign(contextoIA(), { texto }))).lancamento || {}; }
+  catch (x) { res.innerHTML = `<p class="erro">Não deu para entender: ${esc(x.message || 'sem conexão')}.</p><button type="button" class="btn" id="frde">Falar de novo</button>`; $('#frde').onclick = falarRapido; return; }
+  const tipo = l.tipo === 'Receita' ? 'Receita' : 'Despesa', cats = tipo === 'Receita' ? d.listas.receita : d.listas.despesa, formas = formasLanc();
+  const hoje = d.geradoEm.slice(0, 10), mapa = d.listas.cicloPadrao || {};
+  const p = { tipo, valor: Math.round((+l.valor || 0) * 100) / 100, desc: String(l.descricao || texto).slice(0, 120), cat: cats.includes(l.categoria) ? l.categoria : '',
+    forma: formas.includes(l.forma) ? l.forma : (formas.includes(novo.forma) ? novo.forma : formas.find(f => /Pix/.test(f)) || formas[0]),
+    data: /^\d{4}-\d{2}-\d{2}$/.test(l.data || '') ? l.data : hoje, np: Math.max(1, Math.min(12, +l.parcelas || 1)) };
+  p.ciclo = tipo === 'Receita' ? 'Receita' : CICLOS_DESP.concat([FORA]).includes(l.ciclo) ? l.ciclo : (mapa[p.cat] || '');
+  if (!/^Cartão/.test(p.forma) || tipo !== 'Despesa') p.np = 1;
+  const resp = novo.resp && respOps().includes(novo.resp) ? novo.resp : localStorage.getItem(LS.resp) || respOps()[respOps().length - 1];
+  const falta = !(p.valor > 0) ? 'o valor' : !p.cat ? 'a categoria' : tipo === 'Despesa' && !p.ciclo ? 'o ciclo' : '';
+  const catDepois = p.cat || cats.find(c => /outr/i.test(c)) || cats[cats.length - 1];
+  res.innerHTML = `<div class="fr-card">
+      <small>${tipo === 'Receita' ? 'RECEITA' : 'DESPESA'} · LIDO PELA IA</small>
+      <div class="fr-v ${tipo === 'Receita' ? 'ok' : ''}">${p.valor > 0 ? brl(p.valor) : 'R$ ?'}${p.np > 1 ? `<span> em ${p.np}x</span>` : ''}</div>
+      <b>${esc(p.desc)}</b>
+      <div class="fr-tags">${p.cat ? `<span class="tag">${esc(p.cat)}</span>` : '<span class="tag neg">sem categoria</span>'}${tipo === 'Despesa' ? tagCiclo(p.ciclo || 'A classificar') : ''}<span class="tag">${esc(p.forma.replace('Cartão ', 'Cartão '))}</span><span class="tag">${p.data === hoje ? 'hoje' : dataBr(p.data)}</span></div>
+      ${l.duvida ? `<p class="nota" style="margin:8px 0 0">${esc(l.duvida)}</p>` : ''}
+    </div>
+    ${falta ? `<p class="nota" style="margin:10px 2px">Faltou ${falta}. ${p.valor > 0 ? 'Salve para conferir depois ou toque em Ajustar.' : 'Toque em Ajustar e digite o valor.'}</p>` : ''}
+    <button type="button" class="btn" id="frsalva" ${falta ? 'hidden' : ''}>Salvar</button>
+    <button type="button" class="btn ${falta ? '' : 'claro'}" id="frdepois" ${p.valor > 0 ? '' : 'hidden'}>Salvar e conferir depois</button>
+    <div class="fr-lin"><button type="button" class="btn2" id="fraj">Ajustar</button><button type="button" class="btn2" id="frde">${svg('mic', 1.9)}Falar de novo</button></div>`;
+  const gravar = depois => {
+    const lc = { tipo, valor: p.valor, desc: p.desc, cat: depois ? catDepois : p.cat, ciclo: tipo === 'Receita' ? 'Receita' : depois ? 'A classificar' : p.ciclo, resp, forma: p.forma, data: p.data };
+    novo.forma = p.forma; fecharLanc();
+    if (p.np > 1) gravarParcelado(lc, p.np);
+    else { toast(depois ? 'Salvo. Está na fila para conferir.' : 'Lançado: ' + (lc.desc || lc.cat)); gravarFundo({ acao: 'lancar', l: lc }, () => toast('Não salvou. Fale de novo ou lance à mão.')); }
+  };
+  $('#frsalva').onclick = () => gravar(false);
+  $('#frdepois').onclick = () => gravar(true);
+  $('#frde').onclick = falarRapido;
+  $('#fraj').onclick = () => {   // abre o formulário completo já preenchido
+    Object.assign(novo, { tipo, cat: p.cat, ciclo: tipo === 'Receita' ? 'Receita' : p.ciclo, forma: p.forma, manual: true, sugN: 0, mais: !p.cat || (tipo === 'Despesa' && !p.ciclo), ia: true, iaDuvida: l.duvida || '', iaParc: p.np });
+    abrirLanc(); if (p.valor > 0) $('#lv').value = 'R$ ' + p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }); $('#ld').value = p.desc; $('#lt').value = p.data;
+    if (!$('#lpc').hidden) $('#lp').value = String(p.np); $('#lsug').innerHTML = resumoLanc();
+  };
+}
+// Planilha sem configuração de piloto (a original): os 2 cartões da planilha ficam como estão e os extras
+// (até 6) são cadastrados aqui. O servidor guarda a lista, cria a forma de pagamento e calcula a fatura.
+function abrirCartoesExtras() {
+  const ex = cartoesExtras().map(x => ({ nome: String(x.nome).replace(/^Cartão\s+/, ''), fech: x.fech, venc: x.venc, limite: x.limite }));
+  const linha = (x, i) => `<div class="cfg-cartao ce" data-i="${i}">
+      <div style="display:flex;align-items:flex-end;gap:8px"><div class="campo" style="flex:1;margin:0"><label>Banco do cartão ${i + 3}</label><input class="cfg-cn" maxlength="25" placeholder="Ex.: Itaú, C6, Santander" value="${esc(x.nome || '')}"></div>
+        <button type="button" class="cfg-rm" style="position:static;flex:0 0 44px;height:48px;margin:0 0 2px" aria-label="Tirar este cartão">${svg('x', 2.2)}</button></div>
+      <div class="cfg-linha"><div class="campo"><label>Fecha dia</label><input type="number" inputmode="numeric" min="1" max="31" class="cfg-cf" value="${x.fech || ''}"></div>
+        <div class="campo"><label>Vence dia</label><input type="number" inputmode="numeric" min="1" max="31" class="cfg-cv" value="${x.venc || ''}"></div>
+        <div class="campo"><label>Limite</label><input inputmode="decimal" class="cfg-cl" placeholder="R$ 0,00" value="${moedaTxt(x.limite)}"></div></div></div>`;
+  $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Outros cartões</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+    <p class="sub" style="margin:2px 0 12px">${esc(curtoCartao(0))} e ${esc(curtoCartao(1))} continuam vindo do banco. Cadastre aqui os outros cartões (até 6). As compras neles são lançadas no app e caem na fatura certa pelo dia de fechamento.</p>
+    <div id="celist">${ex.map(linha).join('')}</div>
+    <button type="button" class="btn claro" id="ceadd" style="margin-top:10px">Adicionar cartão</button>
+    <p class="erro" id="ceerr" role="alert"></p><button type="button" class="btn" id="cesalva">Salvar cartões</button>`;
+  const lista = $('#celist');
+  const prep = el => { mascaraMoeda(el.querySelector('.cfg-cl')); el.querySelector('.cfg-rm').onclick = () => { el.remove(); renum(); }; };
+  const renum = () => lista.querySelectorAll('.ce').forEach((el, i) => { el.querySelector('label').textContent = 'Banco do cartão ' + (i + 3); });
+  lista.querySelectorAll('.ce').forEach(prep);
+  $('#ceadd').onclick = () => { if (lista.querySelectorAll('.ce').length >= 6) { toast('Cabem até 6 cartões aqui (8 no total).'); return; }
+    lista.insertAdjacentHTML('beforeend', linha({}, lista.querySelectorAll('.ce').length)); const el = lista.lastElementChild; prep(el); el.querySelector('.cfg-cn').focus(); };
+  if (!ex.length) $('#ceadd').click();
+  $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+  $('#cesalva').onclick = async () => {
+    const err = $('#ceerr'), b = $('#cesalva'); err.textContent = ''; const cartoes = [];
+    for (const el of lista.querySelectorAll('.ce')) {
+      const nome = el.querySelector('.cfg-cn').value.trim(), fech = +el.querySelector('.cfg-cf').value, venc = +el.querySelector('.cfg-cv').value;
+      if (!nome && !fech && !venc) continue;
+      if (!nome || !(fech >= 1 && fech <= 31) || !(venc >= 1 && venc <= 31)) { err.textContent = 'Preencha banco, dia de fechamento e dia de vencimento de cada cartão (ou tire a linha).'; return; }
+      cartoes.push({ nome, fech, venc, limite: moedaNum(el.querySelector('.cfg-cl').value) });
+    }
+    b.disabled = true; b.textContent = 'Salvando…';
+    try {
+      if (!DEMO) { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: chave(), acao: 'cartoes', cartoes }) });
+        const j = await r.json(); if (!j.ok) throw new Error(j.erro || 'Não salvou'); }
+      fecharLanc(); toast(cartoes.length ? 'Cartões salvos' : 'Cartões removidos'); await carregar(true);
+    } catch (x) { err.textContent = 'Não salvou: ' + (x.message || 'sem conexão'); b.disabled = false; b.textContent = 'Salvar cartões'; }
+  };
+  mostrarFolha('Outros cartões'); $('#folha').scrollTop = 0;
+}
 function abrirLancManter() { const v = $('#lv').value, ds = $('#ld').value, f = $('#lf').value, t = $('#lt').value; novo.forma = f; abrirLanc(); $('#lv').value = v; $('#ld').value = ds; $('#lt').value = t; }
 function fecharLanc() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -1445,22 +1610,24 @@ async function salvarLanc(e) {
   const l = { tipo: novo.tipo, valor, desc: $('#ld').value.trim(), cat: novo.cat, ciclo: novo.tipo === 'Receita' ? (novo.ciclo === FORA ? FORA : 'Receita') : novo.ciclo, resp: novo.resp, forma: $('#lf').value, data: $('#lt').value };
   novo.forma = l.forma;
   const np = $('#lpc') && !$('#lpc').hidden ? +$('#lp').value || 1 : 1;
-  if (np > 1) {   // parcelado no cartão: uma linha por parcela, cada uma na fatura do seu mês
+  if (np > 1) { fecharLanc(); gravarParcelado(l, np); return; }
+  fecharLanc(); toast('Lançado: ' + (l.desc || l.cat));
+  gravarFundo({ acao: 'lancar', l }, () => {   // se não gravar, reabre com tudo preenchido para tentar de novo
+    Object.assign(novo, { tipo: l.tipo, cat: l.cat, ciclo: l.ciclo, resp: l.resp, forma: l.forma });
+    setTimeout(() => { abrirLanc(); $('#lv').value = 'R$ ' + l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }); $('#ld').value = l.desc; $('#lt').value = l.data; $('#lerr').textContent = 'Não salvou. Confira e toque em Lançar de novo.'; }, 300);
+  });
+}
+function gravarParcelado(l, np) {   // parcelado no cartão: uma linha por parcela, cada uma na fatura do seu mês
+  {
     const [a, m, dd] = l.data.split('-').map(Number), parc = Math.floor(l.valor / np * 100) / 100;
-    fecharLanc(); toast('Lançado em ' + np + 'x: ' + (l.desc || l.cat));
+    toast('Lançado em ' + np + 'x: ' + (l.desc || l.cat));
     for (let i = 0; i < np; i++) {
       const fim = new Date(a, m - 1 + i + 1, 0).getDate(), dt = new Date(a, m - 1 + i, Math.min(dd, fim));
       const data = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
       const v = i === np - 1 ? Math.round((l.valor - parc * (np - 1)) * 100) / 100 : parc;
       gravarFundo({ acao: 'lancar', l: Object.assign({}, l, { valor: v, data, parcela: (i + 1) + '/' + np }) });
     }
-    return;
   }
-  fecharLanc(); toast('Lançado: ' + (l.desc || l.cat));
-  gravarFundo({ acao: 'lancar', l }, () => {   // se não gravar, reabre com tudo preenchido para tentar de novo
-    Object.assign(novo, { tipo: l.tipo, cat: l.cat, ciclo: l.ciclo, resp: l.resp, forma: l.forma });
-    setTimeout(() => { abrirLanc(); $('#lv').value = 'R$ ' + l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }); $('#ld').value = l.desc; $('#lt').value = l.data; $('#lerr').textContent = 'Não salvou. Confira e toque em Lançar de novo.'; }, 300);
-  });
 }
 document.addEventListener('click', async e => {
   const c = e.target.closest('[data-conf]'); if (c) { confirmarReceita(c); return; }
@@ -2318,7 +2485,7 @@ function abrirCategorias(k) {
   mostrarFolha('Categorias'); $('#folha').scrollTop = 0;
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-acao="categorias"]')) abrirCategorias(); });
-document.addEventListener('click', e => { if (!e.target.closest('[data-acao="novo-cartao"]')) return; telaConfig(true); setTimeout(() => { const q = $('#cqtd'); if (q) { q.scrollIntoView({ block: 'center' }); const n = Math.min(8, (cfgApp().cartoes || []).length + 1), b = q.querySelector(`[data-n="${n}"]`); if (b) b.click(); const bl = document.querySelector(`.cfg-cartao[data-c="${n - 1}"] .cfg-cn`); if (bl) bl.focus(); } }, 50); });
+document.addEventListener('click', e => { if (!e.target.closest('[data-acao="novo-cartao"]')) return; if (!piloto()) { abrirCartoesExtras(); return; } telaConfig(true); setTimeout(() => { const q = $('#cqtd'); if (q) { q.scrollIntoView({ block: 'center' }); const n = Math.min(8, (cfgApp().cartoes || []).length + 1), b = q.querySelector(`[data-n="${n}"]`); if (b) b.click(); const bl = document.querySelector(`.cfg-cartao[data-c="${n - 1}"] .cfg-cn`); if (bl) bl.focus(); } }, 50); });
 
 // ---------------- CAIXAS DO CICLO E PARCELAS CLICÁVEIS
 function abrirKpi(qual) {
