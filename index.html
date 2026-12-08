@@ -1220,7 +1220,7 @@ function telaCartoes() {
     <div class="cartao" style="margin-top:10px"><svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Faturas por mês">${barras}</svg>
       <div class="leg">${cartaoAtivo(0) ? `<span><i style="background:#E4A73C"></i>${esc(curtoCartao(0))}</span>` : ''}${cartaoAtivo(1) ? `<span><i style="background:#F2CF86"></i>${esc(curtoCartao(1))}</span>` : ''}${ex.map((x, j) => `<span><i style="background:${COR_EXTRA[j % COR_EXTRA.length]}"></i>${esc(String(x.nome).replace(/^Cartão\s+/, ''))}</span>`).join('')}</div></div>
     <div class="bloco-t"><h2>Parcelas a realizar</h2><span class="sub">livres em ${d.livresEm ? nomeMes(d.livresEm, true) + '/' + d.livresEm.slice(0, 4) : '—'}</span></div>
-    <div class="cartao" style="margin-top:10px"><ul class="lista">${par.map((x, i) => `<li class="clic" data-parc="${d.parcelas.indexOf(x)}"><span class="t"><b>${esc(x.desc)}</b><small>${x.cartao.replace('Cartão ', '')} · faltam ${x.restantes} · última em ${x.ultima ? nomeMes(x.ultima) : '—'}</small></span>
+    <div class="cartao" style="margin-top:10px"><ul class="lista">${par.map((x, i) => `<li class="clic" data-parc="${d.parcelas.indexOf(x)}"><span class="t"><b>${esc(x.desc)}</b><small>${esc(String(x.cartao || '').replace('Cartão ', ''))} · faltam ${x.restantes} · última em ${x.ultima ? nomeMes(x.ultima) : '—'}</small></span>
       <span class="v">${brl(x.valor)}<small>${brl0(x.valor * x.restantes)} no total</small></span><span class="seta-d">›</span></li>`).join('') || '<li class="sub">Nenhuma parcela em aberto.</li>'}</ul></div>`;
 }
 
@@ -1406,7 +1406,7 @@ async function lancarComIA(corpo, aguardando) {
     if (l.descricao) $('#ld').value = String(l.descricao).slice(0, 120);
     if (/^\d{4}-\d{2}-\d{2}$/.test(l.data || '')) $('#lt').value = l.data;
     if (cats.includes(l.categoria)) novo.cat = l.categoria;
-    if (novo.tipo === 'Despesa' && CICLOS_DESP.concat([FORA]).includes(l.ciclo)) novo.ciclo = l.ciclo;
+    if (novo.tipo === 'Despesa' && ciclosDespOk().includes(l.ciclo)) novo.ciclo = l.ciclo;
     const lf = $('#lf'); if (lf && [...lf.options].some(o => o.value === l.forma)) { lf.value = l.forma; novo.forma = l.forma; }
     $('#lpc').hidden = !(/^Cartão/.test(lf.value) && novo.tipo === 'Despesa');
     const np = Math.max(1, Math.min(12, +l.parcelas || 1)); if (!$('#lpc').hidden) $('#lp').value = String(np);
@@ -1454,7 +1454,7 @@ function fixasAPagar() { const d = est.d, k = d.mesAtual; return (d.fixas[k] || 
 function abrirMenuMais() {
   const d = est.d; if (!d) return;
   const fx = piloto() ? fixasAPagar() : [], mc = ((d.ciclo && d.ciclo.meses) || []).find(x => x.mes === d.mesAtual) || {};
-  const falta = d.ciclo ? Math.max(0, d.ciclo.meta * (mc.receita || 0) - (mc.investimento || 0)) : 0;
+  const falta = d.ciclo ? Math.max(0, d.ciclo.meta * (mc.receita || 0) - (mc.investimento || 0) - (mc.alavancagem || 0)) : 0;
   const t = (acao, icone, titulo, sub) => `<button type="button" class="mm-t" data-mm="${acao}">${svg(icone, 1.9)}<b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Lançar</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
     ${iaOn() ? `<button type="button" class="mm-falar" data-mm="falar"><span class="mm-mic">${svg('mic', 2)}</span><span><b>Falar o lançamento</b><small>Ex.: "45 no mercado no Nubank". A IA preenche, você salva.</small></span></button>` : ''}
@@ -1516,7 +1516,7 @@ async function entenderFala(texto) {
   const p = { tipo, valor: Math.round((+l.valor || 0) * 100) / 100, desc: String(l.descricao || texto).slice(0, 120), cat: cats.includes(l.categoria) ? l.categoria : '',
     forma: formas.includes(l.forma) ? l.forma : (formas.includes(novo.forma) ? novo.forma : formas.find(f => /Pix/.test(f)) || formas[0]),
     data: /^\d{4}-\d{2}-\d{2}$/.test(l.data || '') ? l.data : hoje, np: Math.max(1, Math.min(12, +l.parcelas || 1)) };
-  p.ciclo = tipo === 'Receita' ? 'Receita' : CICLOS_DESP.concat([FORA]).includes(l.ciclo) ? l.ciclo : (mapa[p.cat] || '');
+  p.ciclo = tipo === 'Receita' ? 'Receita' : ciclosDespOk().includes(l.ciclo) ? l.ciclo : (mapa[p.cat] || '');
   if (!/^Cartão/.test(p.forma) || tipo !== 'Despesa') p.np = 1;
   const resp = novo.resp && respOps().includes(novo.resp) ? novo.resp : localStorage.getItem(LS.resp) || respOps()[respOps().length - 1];
   const falta = !(p.valor > 0) ? 'o valor' : !p.cat ? 'a categoria' : tipo === 'Despesa' && !p.ciclo ? 'o ciclo' : '';
@@ -1785,6 +1785,8 @@ function desenharImport() {
 // ---------------- FILA DE CLASSIFICAÇÃO (um toque por lançamento; o app aprende pela descrição)
 const CICLOS_DESP = ['Padrão de vida', 'Investimento', 'Alavancagem', 'Eu mereço'];
 const FORA = 'Fora do ciclo';
+// "Fora do ciclo" só existe nas planilhas que têm essa opção na lista de ciclos (as dos pilotos não têm)
+const ciclosDespOk = () => CICLOS_DESP.concat((est.d && est.d.listas.ciclos || []).includes(FORA) ? [FORA] : []);
 const DICA_CICLO = {
   'Padrão de vida': 'O que se repete e mantém a casa: mercado, contas, transporte, farmácia, escola.',
   'Eu mereço': 'O que é escolha e dá para cortar: restaurante, roupa, lazer, presentes, viagens.',
@@ -1905,7 +1907,7 @@ function resultadoSimul(m) {
   if (!m || !m.receita) return `<p class="nota">O ciclo deste mês ainda não tem receita para comparar.</p>`;
   if (!simul.valor) return `<p class="nota">Digite o valor para ver o impacto.</p>`;
   const R = m.receita, meta = est.d.ciclo.meta, p = simul.valor / simul.parc;
-  const inv = m.investimento || 0, livre = m.saldoLivre || 0, livre2 = livre - p;
+  const inv = (m.investimento || 0) + (m.alavancagem || 0), livre = m.saldoLivre || 0, livre2 = livre - p;   // investido = investimento + alavancagem, como no ciclo
   const falta = Math.max(0, meta * R - inv);
   const possivel = (inv + Math.max(0, livre)) / R, possivel2 = (inv + Math.max(0, livre2)) / R;
   let c, t, txt;
@@ -2494,7 +2496,7 @@ function abrirKpi(qual) {
     const itens = todosLanc().filter(x => ['Investimento', 'Alavancagem'].includes(x.ciclo) && x.comp === k);
     abrirExtrato({ titulo: 'Investido', sub: 'Investimento e alavancagem em ' + nomeMes(k, true), itens,
       vazio: 'Nada investido neste mês ainda. Meta: ' + pct(d.ciclo.meta) + ' da receita' + (est.soPct ? '.' : ' (' + brl(d.ciclo.meta * (m.receita || 0)) + ').'),
-      aviso: k === d.mesAtual ? '<button type="button" class="btn" data-acao="pagar" data-v="' + Math.max(0, d.ciclo.meta * (m.receita || 0) - (m.investimento || 0)).toFixed(2) + '">Lançar aporte</button>' : '' });
+      aviso: k === d.mesAtual ? '<button type="button" class="btn" data-acao="pagar" data-v="' + Math.max(0, d.ciclo.meta * (m.receita || 0) - (m.investimento || 0) - (m.alavancagem || 0)).toFixed(2) + '">Lançar aporte</button>' : '' });
   } else if (qual === 'resultado') {
     const itens = todosLanc().filter(x => x.comp === k && x.tipo !== 'Receita' && x.ciclo && x.ciclo !== 'Padrão de vida' && x.ciclo !== FORA && x.status !== 'A realizar');
     abrirExtrato({ titulo: 'Resultado', sub: 'Para onde foi o que sobrou do padrão de vida em ' + nomeMes(k, true), itens,
