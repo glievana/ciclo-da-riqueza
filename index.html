@@ -849,7 +849,8 @@ function caixa(x, y, w, h, tipo, titulo, sub, p, v) {
   const txt = cheio ? '#0D0C0B' : '#F3EDE3', sb = cheio ? '#3A2A0E' : '#9A9187';
   const linha2 = v != null && !est.soPct ? brl0(v) : sub;
   const cic = { 'PADRÃO DE VIDA': 'Padrão de vida', 'INVESTIMENTO': 'Investimento', 'ALAVANCAGEM': 'Alavancagem', 'EU MEREÇO': 'Eu mereço', 'DÍVIDAS': 'Dívidas' }[titulo];
-  return `<g ${cic ? `data-cic="${cic}" class="clic"` : ''}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${cheio ? cor : '#191613'}" stroke="${cor}" stroke-width="${cheio ? 0 : 1.6}"/>
+  const extra = titulo === 'RECEITA' ? 'data-acao="receitas" role="button" class="clic"' : titulo === 'RESULTADO' && v != null ? 'data-kpi="resultado" role="button" class="clic"' : '';
+  return `<g ${cic ? `data-cic="${cic}" class="clic"` : extra}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${cheio ? cor : '#191613'}" stroke="${cor}" stroke-width="${cheio ? 0 : 1.6}"/>
     <text class="tt" x="${x + 14}" y="${y + 25}" fill="${txt}">${titulo}</text><text class="st" x="${x + 14}" y="${y + 45}" fill="${sb}">${esc(linha2)}</text>
     ${p != null ? `<text class="pv" x="${x + w - 12}" y="${y + 47}" text-anchor="end" fill="${cheio ? '#0D0C0B' : cor === '#9A9187' ? '#F3EDE3' : cor}">${p}</text>` : ''}</g>`;
 }
@@ -1191,6 +1192,7 @@ function telaCartoes() {
     ${cartaoAtivo(1) ? cartao('nubank', esc(curtoCartao(1)), cm.nubank || 0, cm.nuLanc, c.limites.nubank, c.venc.nubank, c.fech.nubank) : ''}
     ${cartoesMes(k).filter(x => /^x/.test(x.q)).map(x => cartao(x.q, esc(x.nome), x.v, x.lanc, x.lim, x.venc, x.fech, x.cor)).join('')}
     ${!cartoesMes(k).length ? '<div class="cartao"><p class="sub" style="margin:0">Nenhum cartão de crédito configurado. Dá para incluir em Olá › Ajustar configuração.</p></div>' : ''}
+    ${piloto() ? `<button type="button" class="btn2" data-acao="novo-cartao" style="margin-top:10px">${svg('mais', 2.2)}${cartoesMes(k).length ? 'Cadastrar outro cartão' : 'Cadastrar cartão de crédito'}</button>` : ''}
     <div class="bloco-t"><h2>Faturas nos próximos meses</h2></div>
     <div class="cartao" style="margin-top:10px"><svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Faturas por mês">${barras}</svg>
       <div class="leg">${cartaoAtivo(0) ? `<span><i style="background:#E4A73C"></i>${esc(curtoCartao(0))}</span>` : ''}${cartaoAtivo(1) ? `<span><i style="background:#F2CF86"></i>${esc(curtoCartao(1))}</span>` : ''}${ex.map((x, j) => `<span><i style="background:${COR_EXTRA[j % COR_EXTRA.length]}"></i>${esc(String(x.nome).replace(/^Cartão\s+/, ''))}</span>`).join('')}</div></div>
@@ -2316,6 +2318,7 @@ function abrirCategorias(k) {
   mostrarFolha('Categorias'); $('#folha').scrollTop = 0;
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-acao="categorias"]')) abrirCategorias(); });
+document.addEventListener('click', e => { if (!e.target.closest('[data-acao="novo-cartao"]')) return; telaConfig(true); setTimeout(() => { const q = $('#cqtd'); if (q) { q.scrollIntoView({ block: 'center' }); const n = Math.min(8, (cfgApp().cartoes || []).length + 1), b = q.querySelector(`[data-n="${n}"]`); if (b) b.click(); const bl = document.querySelector(`.cfg-cartao[data-c="${n - 1}"] .cfg-cn`); if (bl) bl.focus(); } }, 50); });
 
 // ---------------- CAIXAS DO CICLO E PARCELAS CLICÁVEIS
 function abrirKpi(qual) {
