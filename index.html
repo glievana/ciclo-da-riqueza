@@ -1006,7 +1006,7 @@ function barraCiclo(m) {
     ['Alavancagem', m.alavancagem, 'var(--ouro2)', 'Alavancagem'], ['Sem ciclo', m.aClassificar, 'var(--cinza)', '']].filter(x => (x[1] || 0) > 0.5);
   const livre = m.saldoLivre || 0, total = Math.max(R, partes.reduce((s2, x) => s2 + x[1], 0));
   const seg = partes.map(x => `<i style="width:${(x[1] / total * 100).toFixed(2)}%;background:${x[2]}"></i>`).join('') + (livre > 0 ? `<i style="width:${(livre / total * 100).toFixed(2)}%;background:var(--ok)"></i>` : '');
-  const leg = `<span data-acao="receitas" role="button" tabindex="0" class="clic"><i style="background:var(--marfim)"></i>Receita ${est.soPct ? '100%' : brl0(R)} ›</span>` + partes.map(x => `<span ${x[3] ? `data-cic="${x[3]}" role="button" tabindex="0" class="clic"` : 'data-acao="fila" role="button" tabindex="0" class="clic"'}><i style="background:${x[2]}"></i>${x[0]} ${pct(x[1] / R)}</span>`).join('')
+  const leg = `<span data-acao="receitas" role="button" tabindex="0" class="clic"><i style="background:var(--marfim)"></i>Receita ${est.soPct ? '100%' : brl0(R)}</span>` + partes.map(x => `<span ${x[3] ? `data-cic="${x[3]}" role="button" tabindex="0" class="clic"` : 'data-acao="fila" role="button" tabindex="0" class="clic"'}><i style="background:${x[2]}"></i>${x[0]} ${pct(x[1] / R)}</span>`).join('')
     + (partes.some(x => x[0] === 'Investimento') ? '' : '<span><i style="background:var(--ouro)"></i>Investimento 0%</span>')
     + (livre >= 0 ? `<span data-kpi="livre" role="button" tabindex="0" class="clic"><i style="background:var(--ok)"></i>Sobrou ${pct(livre / R)}</span>` : `<span data-kpi="livre" role="button" tabindex="0" class="clic"><i style="background:var(--neg)"></i>Faltou ${pct(-livre / R)}</span>`);
   return `<div class="cartao barra-ciclo"><div class="bc-topo"><h3>Para onde foi a receita</h3><button type="button" class="link-ouro" id="bcab">${est.cicloAberto ? 'Fechar ciclo ‹' : 'Ciclo completo ›'}</button></div>
@@ -1049,9 +1049,9 @@ function telaCiclo() {
   }
   const prevista = m.base === 'prevista' || (m.ano && est.d.ciclo.meses.some(x => x.base === 'prevista'));
   const abrir = m.ano || est.cicloAberto;
-  return `${!m.ano && m.mes === est.d.mesAtual ? cartaoPagueSe() : ''}${m.ano ? '' : vereditoMes(m) + barraCiclo(m) + cartaoProximoMes(m)}${abrir ? diagrama(m) + `
+  return `${!m.ano && m.mes === est.d.mesAtual ? cartaoPagueSe() : ''}${m.ano ? '' : barraCiclo(m)}${abrir ? diagrama(m) + `
     <div class="legenda"><div class="r"><span>Ciclo da riqueza</span><b>${pct(m.pInvestido)}</b><span>volta como receita</span></div>
-      <div class="c"><span>Ciclo do consumo</span><b>${pct(m.pEuMereco)}</b><span>vira padrão de vida</span></div></div>` : ''}
+      <div class="c"><span>Ciclo do consumo</span><b>${pct(m.pEuMereco)}</b><span>vira padrão de vida</span></div></div>` : ''}${m.ano ? '' : vereditoMes(m) + cartaoProximoMes(m)}
     ${m.ano ? '' : entradaRapida(m.mes === est.d.mesAtual && (m.aClassificar || 0) > 0.5)}
     ${abrir ? `${prevista ? `<p class="nota">${m.ano ? 'O acumulado usa a receita prevista nos meses sem receita lançada.' : 'A receita deste mês é a prevista: nenhuma receita foi lançada como realizada ainda.'}</p>` : m.base === 'lançada + a receber' ? `<p class="nota">A receita do mês soma o que já entrou e os salários ainda a receber (previstos).</p>` : ''}
     ${m.ano && (m.pEuMereco || 0) > (m.pInvestido || 0) ? `<div class="cartao aviso alerta"><span class="ic">${svg('alerta')}</span><div><b>No acumulado, o eu mereço passou do investimento.</b> O consumo de hoje vira o padrão de vida de amanhã.</div></div>` : ''}
