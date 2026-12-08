@@ -222,6 +222,7 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .cfg-cartao{margin-top:6px}
 .cfg-cartao .cfg-linha .campo:last-child{flex:1.7}
 .cfg-fixa{display:grid;grid-template-columns:1fr 136px 32px;gap:6px;margin-top:12px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--linha)}
+.cfg-rec .cfg-rn{grid-column:1;grid-row:1}.cfg-rec .cfg-rv{grid-column:2;grid-row:1}.cfg-rec select{grid-column:1;grid-row:2}.cfg-rec .cfg-rd{grid-column:2;grid-row:2}.cfg-rec .cfg-rm{grid-column:3;grid-row:1}
 .cfg-fixa .cfg-fn{grid-column:1;grid-row:1}.cfg-fixa .cfg-fv{grid-column:2;grid-row:1}.cfg-fixa select{grid-column:1;grid-row:2}.cfg-fixa .cfg-fd{grid-column:2;grid-row:2}
 .cfg .cfg-fixa input,.cfg .cfg-fixa select{width:100%;border:1px solid var(--linha);background:var(--carvao);border-radius:10px;padding:11px 10px;font-size:15px;margin:0;appearance:none;min-width:0}
 .cfg-rm{grid-column:3;grid-row:1/3;border:0;background:none;color:var(--cinza);width:36px;height:36px;padding:8px}
@@ -236,6 +237,9 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .carregando{opacity:.55;transition:opacity .2s}
 #sync.girando svg{animation:gira 1s linear infinite;color:var(--ouro)}
 @keyframes gira{to{transform:rotate(360deg)}}
+.piscar{animation:piscar 1.4s ease-out}
+@keyframes piscar{0%,40%{box-shadow:0 0 0 3px var(--ouro)}100%{box-shadow:0 0 0 0 transparent}}
+.btn-rec{margin-top:10px;width:100%}
 @media (prefers-reduced-motion:reduce){#sync.girando svg{animation:none}}
 .topo .ola{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;color:var(--cinza);font-size:12.5px;text-align:left}
 .ola .pt{flex:0 0 8px;height:8px;border-radius:50%;background:var(--cinza)}
@@ -978,7 +982,7 @@ function barraCiclo(m) {
     ['Alavancagem', m.alavancagem, 'var(--ouro2)', 'Alavancagem'], ['Sem ciclo', m.aClassificar, 'var(--cinza)', '']].filter(x => (x[1] || 0) > 0.5);
   const livre = m.saldoLivre || 0, total = Math.max(R, partes.reduce((s2, x) => s2 + x[1], 0));
   const seg = partes.map(x => `<i style="width:${(x[1] / total * 100).toFixed(2)}%;background:${x[2]}"></i>`).join('') + (livre > 0 ? `<i style="width:${(livre / total * 100).toFixed(2)}%;background:var(--ok)"></i>` : '');
-  const leg = partes.map(x => `<span ${x[3] ? `data-cic="${x[3]}" role="button" tabindex="0" class="clic"` : 'data-acao="fila" role="button" tabindex="0" class="clic"'}><i style="background:${x[2]}"></i>${x[0]} ${pct(x[1] / R)}</span>`).join('')
+  const leg = `<span data-acao="receitas" role="button" tabindex="0" class="clic"><i style="background:var(--marfim)"></i>Receita ${est.soPct ? '100%' : brl0(R)} ›</span>` + partes.map(x => `<span ${x[3] ? `data-cic="${x[3]}" role="button" tabindex="0" class="clic"` : 'data-acao="fila" role="button" tabindex="0" class="clic"'}><i style="background:${x[2]}"></i>${x[0]} ${pct(x[1] / R)}</span>`).join('')
     + (partes.some(x => x[0] === 'Investimento') ? '' : '<span><i style="background:var(--ouro)"></i>Investimento 0%</span>')
     + (livre >= 0 ? `<span data-kpi="livre" role="button" tabindex="0" class="clic"><i style="background:var(--ok)"></i>Sobrou ${pct(livre / R)}</span>` : `<span data-kpi="livre" role="button" tabindex="0" class="clic"><i style="background:var(--neg)"></i>Faltou ${pct(-livre / R)}</span>`);
   return `<div class="cartao barra-ciclo"><div class="bc-topo"><h3>Para onde foi a receita</h3><button type="button" class="link-ouro" id="bcab">${est.cicloAberto ? 'Fechar ciclo ‹' : 'Ciclo completo ›'}</button></div>
@@ -1051,12 +1055,12 @@ function telaMes() {
   const R = m.rec || 0, p = v => R ? pct(v / R) : '—';
   return `<div class="cartao"><div class="sub">${fut ? 'Previsão de ' : ''}${nomeMes(k, true)}</div>
       ${res ? `<div class="grade" style="margin-top:8px">
-        <div><span>Receita</span><b>${est.soPct ? '100%' : brl0(res.R)}</b><small>${est.soPct ? 'base do mês' : res.aRec > 0.5 ? 'inclui ' + brl0(res.aRec) + ' a receber' : 'tudo já entrou'}</small></div>
+        <div data-acao="receitas" role="button" tabindex="0" class="clic"><span>Receita ›</span><b>${est.soPct ? '100%' : brl0(res.R)}</b><small>${est.soPct ? 'base do mês' : res.aRec > 0.5 ? 'inclui ' + brl0(res.aRec) + ' a receber' : 'tudo já entrou'}</small></div>
         <div><span>Gastos</span><b class="${res.gastos > res.R ? 'neg' : ''}">${est.soPct ? pct(res.gastos / res.R) : brl0(res.gastos)}</b><small>inclui o eu mereço</small></div>
         <div><span>Investido</span><b class="${res.inv >= d.ciclo.meta * res.R ? 'ok' : ''}">${est.soPct ? pct(res.inv / res.R) : brl0(res.inv)}</b><small>meta ${pct(d.ciclo.meta)}${est.soPct ? '' : ' = ' + brl0(d.ciclo.meta * res.R)}</small></div>
         <div><span>Sobra do mês</span><b class="${res.sobra < 0 ? 'neg' : 'ok'}">${est.soPct ? pct(res.sobra / res.R) : brl0(res.sobra)}</b><small>${res.sobra < 0 ? 'faltou no mês' : 'ainda sem destino'}</small></div></div>`
       : `<div class="grade" style="margin-top:8px">
-        <div><span>Receita</span><b>${est.soPct ? '100%' : brl0(m.rec)}</b><small>${est.soPct ? 'base do mês' : 'prevista ' + brl0(m.recPrev)}</small></div>
+        <div data-acao="receitas" role="button" tabindex="0" class="clic"><span>Receita ›</span><b>${est.soPct ? '100%' : brl0(m.rec)}</b><small>${est.soPct ? 'base do mês' : 'prevista ' + brl0(m.recPrev)}</small></div>
         <div><span>Gastos</span><b class="${m.desp > m.rec ? 'neg' : ''}">${est.soPct ? p(m.desp) : brl0(m.desp)}</b><small>${est.soPct ? 'da receita' : 'prevista ' + brl0(m.despPrev)}</small></div>
         <div><span>Investido</span><b>${est.soPct ? p(m.aporte) : brl0(m.aporte)}</b><small>meta mínima ${est.soPct ? p(d.invest.aporteMin) : brl0(d.invest.aporteMin)}</small></div>
         <div><span>Sobra do mês</span><b class="${st.c}">${est.soPct ? p(m.sobra) : brl0(m.sobra)}</b><small>${est.soPct ? 'da receita' : 'prevista ' + brl0(m.sobraPrev)}</small></div></div>`}
@@ -1071,8 +1075,9 @@ function telaMes() {
     ${secao('fix', 'Contas fixas', brl(totFix), fxFalta ? `<em class="${fxAtras ? 'neg' : 'risco'}">${fxFalta} a pagar${fxAtras ? ' · ' + fxAtras + ' atrasada' + (fxAtras > 1 ? 's' : '') : ''}</em>` : (fx.length ? '<em class="ok">todas pagas</em>' : ''), `<div class="cartao" style="margin-top:10px"><ul class="lista">${fx.map((f, i) => {
       const pago = f.pago > 0, atras = !pago && k === d.mesAtual && f.dia && +d.geradoEm.slice(8, 10) > f.dia;
       return `<li class="clic" data-fixa="${i}"><span class="marca ${pago ? 'ok' : atras ? 'neg' : ''}">${svg(pago ? 'check' : 'relogio')}</span>
-        <span class="t"><b>${esc(f.nome)}</b><small>${pago ? 'Realizado em ' + dataBr(f.dataPgto) : atras ? 'A realizar · ainda não apareceu no banco (dia ' + f.dia + ')' : f.dia ? 'A realizar · vence por volta do dia ' + f.dia : piloto() ? 'A realizar · sem dia fixo' : 'A realizar · recarga quando precisar'}</small></span>
-        <span class="v">${brl(pago ? f.pago : f.previsto)}${pago ? '' : '<small>previsto</small>'}</span><span class="seta-d">›</span></li>`; }).join('')}</ul></div>`)}
+        <span class="t"><b>${esc(f.nome)}</b><small>${pago ? 'Realizado em ' + dataBr(f.dataPgto) : atras ? 'A pagar · ainda não apareceu no banco (dia ' + f.dia + ')' : f.dia ? 'A pagar · vence por volta do dia ' + f.dia : piloto() ? 'A pagar · sem dia fixo' : 'A realizar · recarga quando precisar'}</small>
+        ${!pago && piloto() && k <= d.mesAtual && f.previsto > 0 ? `<button class="pilula" style="margin-top:6px" data-pagfix="${i}">${svg('check')}Paguei</button>` : ''}</span>
+        <span class="v">${brl(pago ? f.pago : f.previsto)}${pago ? '' : '<small>previsto</small>'}</span><span class="seta-d">›</span></li>`; }).join('')}</ul>${fut && fx.length ? `<p class="nota" style="margin:8px 0 0">Contas fixas previstas para ${nomeMes(k)}. Elas já contam como comprometido no mês.</p>` : ''}</div>`, fut || fxFalta > 0)}
     ${secao('cat', 'Despesas por categoria', brl(tot), catEst ? `<em class="neg">${catEst} acima do previsto</em>` : '', `<div class="cartao" style="margin-top:10px">${cats.map(x => {
       const pp = x.p ? x.v / x.p * 100 : 0, cl = !x.p ? '' : pp > 100 ? 'neg' : pp > 85 ? 'risco' : 'ok', cic = mapa[x.c] || '';
       return `<div class="cat clic" data-cat="${esc(x.c)}" role="button" tabindex="0"><div class="cat-l"><b>${esc(x.c)}${cic ? `<span class="tag ${cic === 'Eu mereço' ? 'rubi' : cic === 'A classificar' ? '' : 'ouro'}">${esc(cic)}</span>` : ''}</b><span class="num">${est.soPct ? p(x.v) : brl(x.v)}</span></div>
@@ -1085,9 +1090,9 @@ function telaMes() {
 }
 
 // Seções recolhíveis da aba Mês: o resumo mostra o total e o que pede atenção; aberto/fechado fica salvo no aparelho.
-function secaoAberta(id) { try { return (JSON.parse(localStorage.getItem('cr_sec') || '{}'))[id] === 1; } catch (e) { return false; } }
-function secao(id, titulo, total, aviso, corpo) {
-  return `<details class="sec" data-sec="${id}" ${secaoAberta(id) ? 'open' : ''}><summary><span class="sec-t"><h2>${titulo}</h2>${aviso ? `<small>${aviso}</small>` : ''}</span><span class="sub num">${total}</span><span class="sec-s" aria-hidden="true">›</span></summary>${corpo}</details>`;
+function secaoAberta(id, padrao) { try { const v = (JSON.parse(localStorage.getItem('cr_sec') || '{}'))[id]; return v === undefined ? !!padrao : v === 1; } catch (e) { return !!padrao; } }
+function secao(id, titulo, total, aviso, corpo, padrao) {
+  return `<details class="sec" data-sec="${id}" ${secaoAberta(id, padrao) ? 'open' : ''}><summary><span class="sec-t"><h2>${titulo}</h2>${aviso ? `<small>${aviso}</small>` : ''}</span><span class="sub num">${total}</span><span class="sec-s" aria-hidden="true">›</span></summary>${corpo}</details>`;
 }
 document.addEventListener('toggle', e => {
   const el = e.target; if (!el.dataset || !el.dataset.sec) return;
@@ -1095,15 +1100,26 @@ document.addEventListener('toggle', e => {
 }, true);
 function receitasMes(k) {
   const rs = (est.d.receitas || []).filter(x => x.comp === k).sort((a, b) => a.data < b.data ? -1 : 1);
-  if (!rs.length) return '';
+  const btnRec = `<button type="button" class="btn2 btn-rec" data-acao="nova-receita">${svg('mais', 2)}Lançar outra receita (Uber, comissão, extra)</button>`;
+  if (!rs.length) return secao('rec', 'Receitas do mês', brl(0), '<em class="risco">nada lançado</em>', `<div class="cartao" style="margin-top:10px"><p class="nota" style="margin:0">Nenhuma receita neste mês ainda.</p>${btnRec}</div>`);
   const ok = rs.filter(x => !x.prev).reduce((s, x) => s + x.valor, 0), falta = rs.filter(x => x.prev).reduce((s, x) => s + x.valor, 0);
   return secao('rec', 'Receitas do mês', brl(ok + falta), falta > 0 ? `<em class="risco">a receber ${brl0(falta)}</em>` : '<em class="ok">tudo já entrou</em>',
     `<div class="cartao" style="margin-top:10px"><ul class="lista">${rs.map(x => `<li class="clic" data-ver="${x.linha}"><span class="marca ${x.prev ? 'risco' : 'ok'}">${svg(x.prev ? 'relogio' : 'check')}</span>
       <span class="t"><b style="white-space:normal">${esc(x.desc.replace(/ \(previsto\)$/, ''))}</b><small>${x.prev ? 'Prevista para ' + dataBr(x.data) + ' · A realizar' : 'Realizado em ' + dataBr(x.data)}</small>
       ${x.prev ? `<button class="pilula" style="margin-top:6px" data-conf="${x.linha}" data-v="${x.valor}">${svg('check')}Recebi</button>` : ''}</span>
       <span class="v ok">${brl(x.valor)}${x.prev ? '<small>previsto</small>' : ''}</span></li>`).join('')}</ul>
-      <p class="nota" style="margin:8px 0 0">Já entrou ${brl(ok)} · a receber ${brl(falta)}. ${piloto() ? 'Quando o salário cair, toque em Recebi e confira o valor.' : 'Salário da Adna é trocado sozinho pelo valor real quando cai na conta.'} Toque numa receita para corrigir valor ou data.</p></div>`);
+      <p class="nota" style="margin:8px 0 0">Já entrou ${brl(ok)} · a receber ${brl(falta)}. ${piloto() ? 'Quando o salário cair, toque em Recebi e confira o valor.' : 'Salário da Adna é trocado sozinho pelo valor real quando cai na conta.'} Toque numa receita para corrigir valor ou data.</p>${btnRec}</div>`);
 }
+function irReceitas() {   // receita clicável: abre a seção Receitas do mês na aba Mês
+  try { const o = JSON.parse(localStorage.getItem('cr_sec') || '{}'); o.rec = 1; localStorage.setItem('cr_sec', JSON.stringify(o)); } catch (e) {}
+  if (est.per === 'ano') est.per = est.d.mesAtual;
+  if (est.tela !== 'mes') irPara('mes'); else render();
+  setTimeout(() => { const el = document.querySelector('[data-sec="rec"]');
+    if (!el) { toast('Nenhuma receita neste mês ainda. Toque no + e escolha Receita.'); return; }
+    el.open = true; scrollTo({ top: el.getBoundingClientRect().top + scrollY - 150, behavior: 'smooth' }); el.classList.add('piscar'); setTimeout(() => el.classList.remove('piscar'), 1600); }, 60);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-acao="receitas"]'); if (!b) return; e.stopPropagation(); irReceitas(); }, true);
+document.addEventListener('click', e => { const b = e.target.closest('[data-acao="nova-receita"]'); if (!b) return; e.stopPropagation(); novo.tipo = 'Receita'; novo.cat = ''; novo.ciclo = ''; abrirLanc(); }, true);
 async function confirmarReceita(b) {
   const atual = (+b.dataset.v).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
   const txt = prompt('Quanto entrou de verdade? (R$)', atual); if (txt == null) return;
@@ -1445,16 +1461,18 @@ const imp = { itens: [], forma: '', arq: '' };
 function abrirImportar() {
   const fs = est.d.listas.formas || []; if (!imp.forma || !fs.includes(imp.forma)) imp.forma = fs[0] || '';
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Importar extrato ou fatura</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
-    <p class="sub" style="margin:2px 0 10px">Use o arquivo OFX ou CSV que o app do banco exporta. Ele é lido aqui no aparelho e nada é gravado antes de vocês conferirem.</p>
+    <p class="sub" style="margin:2px 0 10px">Use o arquivo que o app do banco exporta: OFX, CSV${iaOn() ? ' ou PDF' : ''}. Nada é gravado antes de vocês conferirem.${iaOn() ? ' O PDF é lido pela IA do app; OFX e CSV são lidos aqui no aparelho.' : ''}</p>
     <div class="campo"><label for="iforma">De onde é o arquivo</label><select id="iforma">${fs.map(f => `<option ${f === imp.forma ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
-    <label class="btn2" style="margin-top:12px"><input type="file" id="iarq" accept=".ofx,.csv,.txt,.qfx,text/csv" hidden>${svg('fila', 1.8)}Escolher arquivo</label>
+    <label class="btn2" style="margin-top:12px"><input type="file" id="iarq" accept=".ofx,.csv,.txt,.qfx,text/csv${iaOn() ? ',.pdf,application/pdf' : ''}" hidden>${svg('fila', 1.8)}Escolher arquivo</label>
     <div id="iprev"></div>`;
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
   $('#iforma').onchange = e => { imp.forma = e.target.value; if (imp.bruto) montarImport(imp.bruto); };
   $('#iarq').onchange = async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     if (f.size > 3e6) { $('#iprev').innerHTML = '<p class="erro">Arquivo grande demais (máximo 3 MB).</p>'; return; }
-    const buf = await f.arrayBuffer(); let t = new TextDecoder('utf-8').decode(buf);
+    const buf = await f.arrayBuffer();
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { lerPDF(buf, f.name); return; }
+    let t = new TextDecoder('utf-8').decode(buf);
     if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);   // bancos antigos exportam em ANSI
     imp.arq = f.name;
     try { imp.bruto = /<OFX>|OFXHEADER|<STMTTRN>/i.test(t) ? lerOFX(t) : lerCSV(t); }
@@ -1463,6 +1481,26 @@ function abrirImportar() {
   };
   if (imp.bruto) montarImport(imp.bruto);
   mostrarFolha('Importar extrato ou fatura'); $('#folha').scrollTop = 0;
+}
+async function lerPDF(buf, nome) {   // extrato ou fatura em PDF: a IA lê e devolve as movimentações para conferir
+  const box = $('#iprev');
+  if (!iaOn()) { box.innerHTML = '<p class="erro">Para PDF, a IA precisa estar ligada. Use OFX ou CSV.</p>'; return; }
+  const ini = new TextDecoder('latin1').decode(new Uint8Array(buf.slice(0, Math.min(buf.byteLength, 4096)))) + new TextDecoder('latin1').decode(new Uint8Array(buf.slice(Math.max(0, buf.byteLength - 4096))));
+  if (!/^%PDF/.test(ini)) { box.innerHTML = '<p class="erro">Este arquivo não parece ser um PDF.</p>'; return; }
+  if (/\/Encrypt\b/.test(new TextDecoder('latin1').decode(new Uint8Array(buf)))) { box.innerHTML = '<p class="erro">Este PDF está protegido por senha (comum em faturas). Abra no celular e salve uma cópia sem senha, ou exporte o extrato em OFX.</p>'; return; }
+  box.innerHTML = `<p class="nota" role="status">${svg('relogio', 1.8)} Lendo o PDF com a IA… pode levar até 1 minuto. Não feche esta tela.</p>`;
+  try {
+    let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+    const j = await ia('extrato', { pdf: { base64: btoa(bin) }, hoje: est.d.geradoEm.slice(0, 10) });
+    if (!j.linhas || !j.linhas.length) throw new Error('Não achei movimentações neste PDF. Confira se é o extrato ou a fatura, ou use OFX.');
+    const fsx = est.d.listas.formas || [], troca = c => { if (c) { imp.forma = c; if ($('#iforma')) $('#iforma').value = c; } };
+    if (j.tipo === 'fatura_cartao' && !/^Cartão/i.test(imp.forma)) troca(fsx.find(x => /^Cartão/i.test(x)));
+    if (j.tipo === 'extrato_conta' && /^Cartão/i.test(imp.forma)) troca(fsx.find(x => !/^Cartão/i.test(x)));
+    imp.arq = nome; imp.bruto = { linhas: j.linhas, positivoEhGasto: false };
+    montarImport(imp.bruto);
+    if (j.cortado) box.insertAdjacentHTML('afterbegin', '<p class="erro">O PDF é longo e só parte das movimentações foi lida. Divida o período ou use OFX.</p>');
+    box.insertAdjacentHTML('afterbegin', '<p class="nota">Lido pela IA a partir do PDF. Confira datas e valores antes de importar.</p>');
+  } catch (x) { imp.bruto = null; box.innerHTML = `<p class="erro">${esc(x.message || 'Não consegui ler o PDF.')}</p>`; }
 }
 function lerOFX(t) {
   const out = [];
@@ -1523,7 +1561,7 @@ function montarImport(b) {
   const cartao = /^Cartão/i.test(imp.forma), pos = b.linhas.filter(x => x.v > 0).length;
   const positivoEhGasto = b.positivoEhGasto != null ? b.positivoEhGasto : cartao && pos > b.linhas.length / 2;
   const exist = todosLanc().filter(x => x.origem !== 'previsto'), ini = (est.d.meses[0] || {}).mes || '0000-00';
-  const dia = s2 => Date.UTC(+s2.slice(0, 4), +s2.slice(5, 7) - 1, +s2.slice(8, 10)) / 864e5, vistos = new Set();
+  const dia = s2 => Date.UTC(+s2.slice(0, 4), +s2.slice(5, 7) - 1, +s2.slice(8, 10)) / 864e5, vistos = new Set(), prevRec = (est.d.receitas || []).filter(r => r.prev);
   imp.itens = b.linhas.slice(0, 400).map((x, i) => {
     const gasto = positivoEhGasto ? x.v > 0 : x.v < 0, tipo = gasto ? 'Despesa' : 'Receita', valor = Math.round(Math.abs(x.v) * 100) / 100;
     const pc = (x.desc.match(/(?:parcela\s*)?(\d{1,2})\s*\/\s*(\d{1,2})\b/i) || []), parcela = pc[1] && +pc[2] > 1 && +pc[1] <= +pc[2] ? pc[1] + '/' + pc[2] : '';
@@ -1534,9 +1572,10 @@ function montarImport(b) {
     if (!fora && dup) fora = 'já lançado em ' + dataBr(dup.data) + (dup.origem === 'banco' ? ' (veio do banco)' : '');
     else if (!fora && /pagamento.*fatura|pagto.*fatura|pgto.*fatura|pagamento recebido|fatura paga/i.test(x.desc)) fora = 'pagamento de fatura: as compras já entram pelo cartão';
     else if (!fora && tipo === 'Receita' && cartao) fora = 'estorno ou crédito no cartão';
-    else if (!fora && tipo === 'Receita') fora = 'receita: confirme pelo botão Recebi na aba Mês';
+    else if (!fora && tipo === 'Receita' && prevRec.some(r => r.comp === x.data.slice(0, 7) && Math.abs(r.valor - valor) <= Math.max(50, r.valor * 0.15))) fora = 'parece a receita prevista: confirme pelo botão Recebi na aba Mês';
     else if (!fora && x.data.slice(0, 7) < ini) fora = 'mês anterior ao período do app';
-    return { i, data: x.data, valor, tipo, desc: x.desc.slice(0, 120), parcela, cat: s.cat, ciclo: s.ciclo, sug: s.ok, fora, aviso: !fora && igual ? 'igual ao anterior: confira se foram duas compras' : '', marcado: !fora };
+    const rcat = tipo === 'Receita' ? ((est.d.listas.receita || []).includes(s.cat) ? s.cat : (est.d.listas.receita || []).find(c => /outras/i.test(c)) || s.cat) : s.cat;
+    return { i, data: x.data, valor, tipo, desc: x.desc.slice(0, 120), parcela, cat: rcat, ciclo: tipo === 'Receita' ? 'Receita' : s.ciclo, sug: s.ok, fora, aviso: !fora && igual ? 'igual ao anterior: confira se foram duas compras' : '', marcado: !fora };
   });
   desenharImport();
 }
@@ -1970,6 +2009,19 @@ function extratoCiclo(ciclo, k) {
     porCat: true, receita: mc && mc.mes === k ? mc.receita : 0, ciclo,
     aviso: fut ? 'Parcelas dos cartões que ainda não viraram lançamento entram no total do ciclo, mas só aparecem aqui quando a fatura abre.' : '' });
 }
+function pagarFixa(i, k) {   // 1 toque: lança a conta fixa como paga (o app reconhece pelo nome)
+  const d = est.d, f = (d.fixas[k] || [])[i]; if (!f) return;
+  const txt = prompt('Quanto você pagou de ' + f.nome + '? (R$)', (+f.previsto).toLocaleString('pt-BR', { minimumFractionDigits: 2 })); if (txt == null) return;
+  const v = +String(txt).replace(/[^\d,]/g, '').replace(',', '.'); if (!(v > 0)) { toast('Valor inválido'); return; }
+  const cf = ((cfgApp() || {}).fixas || []).find(x => x.nome === f.nome) || {}, cat = f.cat || cf.cat || 'Contas da casa';
+  const ciclo = (d.listas.cicloPadrao || {})[cat] || 'Padrão de vida';
+  const hoje = d.geradoEm.slice(0, 10), fim = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
+  const data = k === d.mesAtual ? hoje : k + '-' + String(Math.min(f.dia || fim, fim)).padStart(2, '0');
+  const resp = localStorage.getItem(LS.resp) || respOps()[respOps().length - 1];
+  const l = { tipo: 'Despesa', valor: v, desc: f.nome, cat, ciclo, resp, forma: novo.forma || 'Pix/Conta', data };
+  const antes = Object.assign({}, f); Object.assign(f, { pago: v, dataPgto: data }); render(); toast('Paga: ' + f.nome);
+  gravarFundo({ acao: 'lancar', l }, () => { Object.assign(f, antes); render(); });
+}
 function extratoFixa(i, k) {
   const f = (est.d.fixas[k] || [])[i]; if (!f) return;
   const itens = (f.linhas || []).map(acharLanc).filter(Boolean);
@@ -2047,6 +2099,7 @@ document.addEventListener('click', e => {
   const v = e.target.closest('[data-ver]'); if (v) { if (!$('#folha').contains(v)) est.pilha = null; abrirDetalhe(v.dataset.ver); return; }
   const c = e.target.closest('[data-ext]'); if (c) { extratoCartao(c.dataset.ext, c.dataset.k || mesK()); return; }
   const g = e.target.closest('[data-cat]'); if (g) { extratoCategoria(g.dataset.cat, mesK()); return; }
+  const pf = e.target.closest('[data-pagfix]'); if (pf) { pagarFixa(+pf.dataset.pagfix, mesK()); return; }
   const f = e.target.closest('[data-fixa]'); if (f) { extratoFixa(+f.dataset.fixa, mesK()); return; }
   const y = e.target.closest('[data-cic]'); if (y && est.per !== 'ano') { extratoCiclo(y.dataset.cic, mesK()); return; }
 });
@@ -2059,7 +2112,7 @@ function mascaraMoeda(el) { el.oninput = e => { const n = e.target.value.replace
 function telaConfig(editar) {
   const d = est.d, c = d.config || {}, cats = d.listas.despesa;
   const p = c.pessoas || [], sal = c.salarios || [], cc = c.cartoes || [], fx = c.fixas || [];
-  const salDe = i => sal.filter(x => x.pessoa === i);
+  const salDe = i => sal.filter(x => x.pessoa === i && !x.desc), extras = sal.filter(x => x.desc);
   const metaAt = c.meta || 0.1;
   const blocoSal = i => {
     const ss = salDe(i), dois = ss.length > 1;
@@ -2093,6 +2146,11 @@ function telaConfig(editar) {
       <h2 class="cfg-h2">2. Salários</h2>
       <p class="nota">O app cria a receita prevista de cada mês. Quando cair, é só tocar em Recebi.</p>
       ${blocoSal(0)}${blocoSal(1)}
+      <h3 class="cfg-h3">Outras receitas que se repetem</h3>
+      <p class="nota">Aluguel recebido, pensão, pró-labore, bico fixo… Entram todo mês como receita prevista.</p>
+      <div id="cextras"></div>
+      <button type="button" class="btn claro" id="cmaisrec" style="margin-top:10px">Adicionar outra receita</button>
+      <p class="nota" style="margin-top:10px">Receita que varia (Uber, comissão, venda)? Lance quando entrar: toque no + e escolha Receita, ou em Mês › Receitas do mês.</p>
       <h2 class="cfg-h2">3. Cartões de crédito</h2>
       <div class="seg" role="group" aria-label="Quantos cartões" id="cqtd">${[0, 1, 2].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === nCart}">${n === 0 ? 'Nenhum' : n === 1 ? '1 cartão' : '2 cartões'}</button>`).join('')}</div>
       ${blocoCartao(0)}${blocoCartao(1)}
@@ -2115,7 +2173,7 @@ function telaConfig(editar) {
   f.querySelectorAll('.cfg-val,.cfg-cl,.cfg-fv,#cinv').forEach(mascaraMoeda);
   const nomeSal = () => { $('#cfg-nome-sal-0').textContent = $('#cn0').value.trim() || 'Você'; $('#cfg-nome-sal-1').textContent = $('#cn1').value.trim() || 'Segunda pessoa'; };
   $('#cn0').oninput = nomeSal; $('#cn1').oninput = nomeSal;
-  $('#ccasal').onchange = e => { $('#cn1b').hidden = !e.target.checked; f.querySelector('[data-pessoa="1"]').hidden = !e.target.checked; };
+  $('#ccasal').onchange = e => { $('#cn1b').hidden = !e.target.checked; f.querySelector('[data-pessoa="1"]').hidden = !e.target.checked; f.querySelectorAll('.cfg-rp').forEach(x => x.style.display = e.target.checked ? '' : 'none'); };
   f.querySelectorAll('.cfg-2p').forEach(cb => cb.onchange = () => { cb.closest('.cfg-pessoa').querySelector('.cfg-p2').hidden = !cb.checked; });
   $('#cqtd').querySelectorAll('button').forEach(b => b.onclick = () => {
     $('#cqtd').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
@@ -2124,6 +2182,23 @@ function telaConfig(editar) {
   $('#cmeta').querySelectorAll('button').forEach(b => b.onclick = () => $('#cmeta').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)));
   const addFixa = fo => { $('#cfixas').insertAdjacentHTML('beforeend', linhaFixa(fo)); const r = $('#cfixas').lastElementChild; mascaraMoeda(r.querySelector('.cfg-fv')); return r; };
   $('#cmais').onclick = () => addFixa({}).querySelector('.cfg-fn').focus();
+  const addRec = r => {   // receita fixa extra: descrição, valor, dia e de quem (no casal)
+    const el = document.createElement('div'); el.className = 'cfg-fixa cfg-rec';
+    el.innerHTML = `<input class="cfg-rn" maxlength="40" placeholder="Ex.: Aluguel recebido" value="${esc(r.desc || '')}" aria-label="Nome da receita">
+      <input inputmode="decimal" class="cfg-rv" placeholder="R$ 0,00" value="${moedaTxt(r.valor)}" aria-label="Valor">
+      <input type="number" inputmode="numeric" min="1" max="31" class="cfg-rd" placeholder="Dia" value="${r.dia || ''}" aria-label="Dia em que cai">
+      <select class="cfg-rp" aria-label="De quem"><option value="0">${esc($('#cn0').value.trim() || 'Você')}</option><option value="1" ${r.pessoa === 1 ? 'selected' : ''}>${esc(($('#cn1') && $('#cn1').value.trim()) || 'Outra pessoa')}</option></select>
+      <button type="button" class="cfg-rm" aria-label="Tirar esta receita">${svg('x', 2.2)}</button>`;
+    el.querySelector('.cfg-rp').style.display = $('#ccasal').checked ? '' : 'none';
+    el.querySelector('.cfg-rm').onclick = () => el.remove();
+    $('#cextras').appendChild(el); return el;
+  };
+  extras.forEach(addRec);
+  $('#cmaisrec').onclick = () => {
+    const n = f.querySelectorAll('.cfg-rec').length + [...f.querySelectorAll('.cfg-pessoa')].reduce((a, bl) => a + (bl.hidden ? 0 : bl.querySelector('.cfg-2p').checked ? 2 : 1), 0);
+    if (n >= 8) { toast('Cabem até 8 receitas fixas no total.'); return; }
+    addRec({}).querySelector('.cfg-rn').focus();
+  };
   $('#csug').querySelectorAll('button').forEach(b => b.onclick = () => { addFixa({ nome: b.dataset.n, cat: b.dataset.c }).querySelector('.cfg-fv').focus(); b.remove(); });
   $('#cfixas').onclick = e => { const r = e.target.closest('.cfg-rm'); if (r) r.closest('.cfg-fixa').remove(); };
   if (editar) $('#cvoltar').onclick = () => { montar(); render(); };
@@ -2139,6 +2214,13 @@ function telaConfig(editar) {
       const dias = bl.querySelectorAll('.cfg-dia'), vals = bl.querySelectorAll('.cfg-val'), dois = bl.querySelector('.cfg-2p').checked;
       [0, 1].forEach(j => { if (j === 1 && !dois) return; const v = moedaNum(vals[j].value); if (v > 0) salarios.push({ pessoa: i, dia: +dias[j].value || 1, valor: v }); });
     });
+    for (const r of f.querySelectorAll('.cfg-rec')) {
+      const desc = r.querySelector('.cfg-rn').value.trim(), v = moedaNum(r.querySelector('.cfg-rv').value), pes = $('#ccasal').checked ? +r.querySelector('.cfg-rp').value : 0;
+      if (!desc && !(v > 0)) continue;
+      if (!desc || !(v > 0)) { err.textContent = 'Preencha nome e valor de cada receita extra (ou tire a linha).'; return; }
+      salarios.push({ pessoa: pes, desc, dia: +r.querySelector('.cfg-rd').value || 1, valor: v });
+    }
+    if (salarios.length > 8) { err.textContent = 'Cabem até 8 receitas fixas no total. Tire alguma.'; return; }
     const nC = +$('#cqtd').querySelector('[aria-pressed="true"]').dataset.n, cartoes = [];
     for (let i = 0; i < nC; i++) {
       const bl = f.querySelector(`.cfg-cartao[data-c="${i}"]`), nome = bl.querySelector('.cfg-cn').value.trim();
@@ -2146,7 +2228,7 @@ function telaConfig(editar) {
       if (!nome || !(fech >= 1 && fech <= 31) || !(venc >= 1 && venc <= 31)) { err.textContent = 'Preencha banco, dia de fechamento e dia de vencimento do cartão ' + (i + 1) + '.'; return; }
       cartoes.push({ nome, fech, venc, limite: moedaNum(bl.querySelector('.cfg-cl').value) });
     }
-    const fixas = [...f.querySelectorAll('.cfg-fixa')].map(r => ({ nome: r.querySelector('.cfg-fn').value.trim(), valor: moedaNum(r.querySelector('.cfg-fv').value), dia: +r.querySelector('.cfg-fd').value || 0, cat: r.querySelector('.cfg-fc').value })).filter(x => x.nome && x.valor > 0);
+    const fixas = [...f.querySelectorAll('.cfg-fixa:not(.cfg-rec)')].map(r => ({ nome: r.querySelector('.cfg-fn').value.trim(), valor: moedaNum(r.querySelector('.cfg-fv').value), dia: +r.querySelector('.cfg-fd').value || 0, cat: r.querySelector('.cfg-fc').value })).filter(x => x.nome && x.valor > 0);
     const meta = +$('#cmeta').querySelector('[aria-pressed="true"]').dataset.m;
     const inv = $('#cinv').value ? moedaNum($('#cinv').value) : null;
     const corpo = { pessoas, salarios, cartoes, fixas, meta, emails: $('#cmail').value.trim() };
