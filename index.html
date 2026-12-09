@@ -355,6 +355,7 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .veredito-mes.vm-neg{border-color:rgba(229,83,75,.55);background:linear-gradient(180deg,rgba(229,83,75,.10),rgba(229,83,75,.02)),var(--grafite)}
 .veredito-mes.vm-risco{border-color:rgba(242,201,76,.45)}.veredito-mes.vm-ok{border-color:rgba(79,179,122,.45)}
 .vm-txt{margin:6px 0 0;font-size:14.5px}.vm-rot{margin:14px 0 2px;font-size:12px;letter-spacing:.06em;color:var(--ouro);font-weight:700;text-transform:uppercase}
+.tag-ia{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--carvao);background:var(--ouro);border-radius:5px;padding:1px 5px;vertical-align:1px}.ia-st{display:flex;gap:6px;align-items:center;margin-top:6px}.ia-st svg{width:16px;height:16px}.ia-st.ok{color:var(--verde,#4fb37a)}.ia-org{display:flex;gap:8px;align-items:center;justify-content:center;width:100%}.ia-org svg{width:18px;height:18px}.btn.excluir{width:100%;margin-top:10px;color:#e8877a}.btn.excluir.perigo{background:#5a2420;color:#fff}
 .vm-tit{font-size:20px;font-weight:800;margin-top:4px}.vm-btns{display:flex;flex-direction:column;gap:8px;margin-top:12px}.vm-btns .btn,.vm-btns .btn2{width:100%}
 .acao{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--linha);padding:11px 0;color:inherit;font:inherit;cursor:pointer}
 .acao:first-of-type{border-top:0}.acao i{flex:none;width:24px;height:24px;border-radius:50%;background:var(--grafite2);border:1px solid var(--linha);font-style:normal;font-size:12.5px;display:flex;align-items:center;justify-content:center;color:var(--ouro);font-weight:700}
@@ -645,6 +646,7 @@ const ico = {
   grafico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   importar: '<path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/>',
   camera: '<rect x="3" y="6.5" width="18" height="13.5" rx="3"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/>',
+  estrela: '<path d="M12 3l1.9 4.6L19 9.5l-3.9 3.3 1.2 5.2L12 15.3 7.7 18l1.2-5.2L5 9.5l5.1-1.9z"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   balanca: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="m5 8-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/>',
@@ -1804,6 +1806,35 @@ function sugerirPorHistorico(desc, tipo) {
   const outros = cats.find(c => /^outr/i.test(c)) || cats[cats.length - 1];
   return { cat: tipo === 'Receita' ? outros : outros, ciclo: tipo === 'Receita' ? 'Receita' : (ap || 'A classificar'), ok: !!ap };
 }
+// IA: categoria e ciclo de vários lançamentos de uma vez (a pessoa confere antes de gravar)
+function exemplosIA() {
+  const vist = new Set(), out = [];
+  todosLanc().filter(x => x.tipo === 'Despesa' && x.ciclo && x.ciclo !== 'A classificar' && x.cat && !/^outr/i.test(x.cat)).sort((a, b) => (b.data || '').localeCompare(a.data || '')).forEach(x => {
+    const k = normDesc(x.desc).split(' ').slice(0, 2).join(' '); if (!k || vist.has(k) || out.length >= 60) return; vist.add(k); out.push({ desc: x.desc.slice(0, 40), cat: x.cat, ciclo: x.ciclo });
+  });
+  return out;
+}
+async function iaClassificar(lista) {
+  const d = est.d, res = new Array(lista.length).fill(null), ex = exemplosIA();
+  for (let i = 0; i < lista.length; i += 120) {
+    const parte = lista.slice(i, i + 120);
+    const j = await ia('classificar', { itens: parte.map(x => ({ desc: x.desc, valor: x.valor, tipo: x.tipo, data: x.data })), listas: { despesa: d.listas.despesa, receita: d.listas.receita, cicloPadrao: d.listas.cicloPadrao }, exemplos: ex });
+    (j.itens || []).forEach(c => { res[i + c.i] = { cat: c.cat, ciclo: c.certeza === 'baixa' || c.ciclo === 'Alavancagem' ? 'A classificar' : c.ciclo, certeza: c.certeza, ciclosIA: c.ciclo }; });
+  }
+  return res;
+}
+async function organizarImportIA() {
+  const alvo = imp.itens.filter(x => !x.fora && !x.sug && x.tipo === 'Despesa');
+  if (!iaOn() || !alvo.length) return;
+  const lote = imp.itens; imp.iaRodando = true; desenharImport();
+  try {
+    const r = await iaClassificar(alvo);
+    if (imp.itens !== lote) return;   // o arquivo mudou no meio
+    alvo.forEach((x, i) => { const c = r[i]; if (!c) return; x.cat = c.cat; x.ciclo = c.ciclo; x.ia = c.certeza; });
+    imp.iaFeito = alvo.filter(x => x.ia).length;
+  } catch (e) { imp.iaErro = e.message || 'a IA não respondeu'; }
+  finally { imp.iaRodando = false; if (imp.itens === lote) desenharImport(); }
+}
 function montarImport(b) {
   const cartao = /^Cartão/i.test(imp.forma), pos = b.linhas.filter(x => x.v > 0).length;
   const positivoEhGasto = b.positivoEhGasto != null ? b.positivoEhGasto : cartao && pos > b.linhas.length / 2;
@@ -1825,19 +1856,21 @@ function montarImport(b) {
     const rcat = tipo === 'Receita' ? ((est.d.listas.receita || []).includes(s.cat) ? s.cat : (est.d.listas.receita || []).find(c => /outras/i.test(c)) || s.cat) : s.cat;
     return { i, data: x.data, valor, tipo, desc: x.desc.slice(0, 120), parcela, cat: rcat, ciclo: tipo === 'Receita' ? 'Receita' : s.ciclo, sug: s.ok, fora, aviso: !fora && igual ? 'igual ao anterior: confira se foram duas compras' : '', marcado: !fora };
   });
-  desenharImport();
+  imp.iaFeito = 0; imp.iaErro = '';
+  desenharImport(); organizarImportIA();
 }
 function desenharImport() {
   const it = imp.itens, mc = it.filter(x => x.marcado), tot = mc.reduce((s2, x) => s2 + (x.tipo === 'Despesa' ? x.valor : 0), 0), semCiclo = mc.filter(x => x.ciclo === 'A classificar').length;
   const ign = it.length - mc.length;
   $('#iprev').innerHTML = `<div class="cartao imp-res"><b>${esc(imp.arq)}</b><span>${it.length} linha${it.length === 1 ? '' : 's'} · ${mc.length} para lançar (${brl(tot)})${ign ? ' · ' + ign + ' fora' : ''}</span>
-      ${semCiclo ? `<small>${semCiclo} sem ciclo conhecido vão para a fila de classificação.</small>` : ''}</div>
+      ${imp.iaRodando ? `<small class="ia-st">${svg('relogio', 1.8)} A IA está organizando categoria e ciclo…</small>` : imp.iaFeito ? `<small class="ia-st ok">✓ A IA organizou ${imp.iaFeito} ${imp.iaFeito === 1 ? 'item' : 'itens'}. Confira e importe.</small>` : imp.iaErro ? `<small class="ia-st">A IA não respondeu (${esc(imp.iaErro)}). Dá para importar assim e organizar depois.</small>` : ''}
+      ${semCiclo ? `<small>${semCiclo} sem ciclo certo ${semCiclo === 1 ? 'vai' : 'vão'} para a fila de classificação.</small>` : ''}</div>
     ${imp.fatura ? `<div class="campo"><label for="ifat">Fatura que vence em</label><select id="ifat">${Array.from({ length: 8 }, (_, i) => mesMais(imp.fatura, i - 4)).map(k => `<option value="${k}" ${k === imp.fatura ? 'selected' : ''}>${nomeMes(k, true)} de ${k.slice(0, 4)}</option>`).join('')}</select><small class="sub">${imp.vencPdf ? 'Lido no PDF.' : 'Confira na fatura.'} Todas as compras desta fatura contam no ciclo deste mês, como manda o método.</small></div>` : ''}
     <div class="imp-todos"><button type="button" class="btn2" id="itodos">Marcar todos</button><button type="button" class="btn2" id="inenhum">Desmarcar todos</button></div>
     <ul class="lista imp-l">${it.map(x => `<li><label class="imp-i ${x.marcado ? '' : 'off'}"><input type="checkbox" data-ii="${x.i}" ${x.marcado ? 'checked' : ''}>
-      <span class="t"><b>${esc(x.desc || '(sem descrição)')}</b><small>${dataBr(x.data)}${x.parcela ? ' · parcela ' + x.parcela : ''} · ${x.fora ? `<em class="risco">${esc(x.fora)}</em>` : (x.aviso ? `<em class="risco">${esc(x.aviso)}</em> · ` : '') + esc(x.cat) + ' · ' + `<em class="${x.ciclo === 'A classificar' ? 'risco' : 'ok'}">${esc(x.ciclo)}</em>`}</small></span>
+      <span class="t"><b>${esc(x.desc || '(sem descrição)')}</b><small>${dataBr(x.data)}${x.parcela ? ' · parcela ' + x.parcela : ''} · ${x.fora ? `<em class="risco">${esc(x.fora)}</em>` : (x.aviso ? `<em class="risco">${esc(x.aviso)}</em> · ` : '') + esc(x.cat) + ' · ' + `<em class="${x.ciclo === 'A classificar' ? 'risco' : 'ok'}">${esc(x.ciclo)}</em>${x.ia ? ' <i class="tag-ia">IA</i>' : ''}`}</small></span>
       <span class="v ${x.tipo === 'Receita' ? 'ok' : ''}">${x.tipo === 'Receita' ? '+' : ''}${brl(x.valor)}</span></label></li>`).join('')}</ul>
-    <button class="btn" type="button" id="igo" ${mc.length ? '' : 'disabled'}>Lançar ${mc.length} ${mc.length === 1 ? 'item' : 'itens'}</button>
+    <button class="btn" type="button" id="igo" ${mc.length && !imp.iaRodando ? '' : 'disabled'}>Lançar ${mc.length} ${mc.length === 1 ? 'item' : 'itens'}</button>
     <p class="nota">Itens já lançados (mesmo valor, até 3 dias de diferença), pagamentos de fatura e meses antes do início do seu ciclo ficam desmarcados. "Marcar todos" não marca esses; se quiser algum, toque nele.</p>`;
   $('#iprev').querySelectorAll('[data-ii]').forEach(c => c.onchange = () => { const x = imp.itens[+c.dataset.ii]; x.marcado = c.checked; if (x.marcado && x.tipo === 'Receita' && x.ciclo !== 'Receita') x.ciclo = 'Receita'; desenharImport(); });
   $('#itodos').onclick = () => { imp.itens.forEach(x => { if (x.fora) return; x.marcado = true; if (x.tipo === 'Receita' && x.ciclo !== 'Receita') x.ciclo = 'Receita'; }); desenharImport(); };
@@ -1928,7 +1961,7 @@ function desenharFila() {
     const feitosAte = f.itens.filter(y => y.feito).length;
     const ops = x.tipo === 'Receita' ? ['Receita', FORA] : [...CICLOS_DESP, FORA], tipoX = tipoCompra(x);
     const sug = f.aprendido[x.chave] || x.sugestao || '';
-    $('#folha').innerHTML = topo + `<div class="prog"><span>${feitosAte + 1} de ${total}</span><span>${pct(feitosAte / total)} feito</span></div>
+    $('#folha').innerHTML = topo + `${iaOn() && total - feitosAte > 1 ? `<button type="button" class="btn ia-org" id="fia">${svg('estrela', 1.8)}Organizar ${total - feitosAte} com a IA</button><p class="nota" style="margin:6px 0 12px">A IA sugere categoria e ciclo de todos. Você vê a lista antes de aplicar.</p>` : ''}<div class="prog"><span>${feitosAte + 1} de ${total}</span><span>${pct(feitosAte / total)} feito</span></div>
       <div class="barra"><i style="width:${(feitosAte / total * 100).toFixed(1)}%"></i></div>
       <div class="fila-card"><div class="meta-l">${dataBr(x.data)} · ${esc(x.forma || x.cat)}</div>
         <div class="vf num">${est.soPct ? esc(x.tipo) : brl(x.valor)}</div><div class="dsc">${esc(x.desc)}</div>
@@ -1941,9 +1974,53 @@ function desenharFila() {
       <p class="nota">Toque no ciclo. Descrições iguais recebem a mesma sugestão das próximas vezes.</p>`;
     $('#folha').querySelectorAll('[data-c]').forEach(b => b.onclick = () => filaEscolher(x, b.dataset.c));
     $('#fpular').onclick = () => { x.feito = 'pulado'; desenharFila(); };
+    if ($('#fia')) $('#fia').onclick = () => organizarFilaIA();
     const bt = $('#ftodas'); if (bt) bt.onclick = () => { sugs.forEach(y => filaEscolher(y, f.aprendido[y.chave] || y.sugestao, true)); desenharFila(); };
   }
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+}
+async function organizarFilaIA() {
+  const f = est.fila, alvo = f.itens.filter(y => !y.feito && y.linha);
+  const topo = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Organizar com a IA</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>`;
+  $('#folha').innerHTML = topo + `<p class="nota" role="status">${svg('relogio', 1.8)} A IA está lendo ${alvo.length} lançamentos… leva uns segundos.</p>`;
+  $('#fx').onclick = fecharLanc;
+  let r; try { r = await iaClassificar(alvo.map(y => ({ desc: y.desc, valor: y.valor, tipo: y.tipo, data: y.data }))); }
+  catch (e) { $('#folha').innerHTML = topo + `<p class="erro">A IA não respondeu: ${esc(e.message || '')}</p><button class="btn" type="button" id="fvolta">Voltar</button>`; $('#fx').onclick = fecharLanc; $('#fvolta').onclick = desenharFila; return; }
+  const props = alvo.map((y, i) => ({ y, c: r[i] })).filter(p => p.c).map(p => ({ y: p.y, cat: p.c.cat, ciclo: p.c.ciclo, certeza: p.c.certeza, marcado: p.c.ciclo !== 'A classificar' }));
+  const desenhar = () => {
+    const mc = props.filter(p => p.marcado);
+    $('#folha').innerHTML = topo + `<div class="cartao imp-res"><b>${props.length} sugestões</b><span>${mc.length} marcadas para aplicar. As incertas ficam desmarcadas e continuam na fila.</span></div>
+      <div class="imp-todos"><button type="button" class="btn2" id="pt">Marcar todas</button><button type="button" class="btn2" id="pn">Desmarcar todas</button></div>
+      <ul class="lista imp-l">${props.map((p, i) => `<li><label class="imp-i ${p.marcado ? '' : 'off'}"><input type="checkbox" data-pi="${i}" ${p.marcado ? 'checked' : ''}>
+        <span class="t"><b>${esc(p.y.desc)}</b><small>${dataBr(p.y.data)} · ${esc(p.cat)} · <em class="${p.ciclo === 'A classificar' ? 'risco' : 'ok'}">${esc(p.ciclo === 'A classificar' ? 'não deu para saber' : p.ciclo)}</em></small></span>
+        <span class="v">${est.soPct ? '' : brl(p.y.valor)}</span></label></li>`).join('')}</ul>
+      <p class="erro" id="perr"></p>
+      <button class="btn" type="button" id="pap" ${mc.length ? '' : 'disabled'}>Aplicar ${mc.length}</button>
+      <button class="btn claro" type="button" id="pvolta" style="margin-top:8px">Voltar para a fila</button>`;
+    $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+    $('#folha').querySelectorAll('[data-pi]').forEach(c => c.onchange = () => { props[+c.dataset.pi].marcado = c.checked; desenhar(); });
+    $('#pt').onclick = () => { props.forEach(p => { if (p.ciclo !== 'A classificar') p.marcado = true; }); desenhar(); };
+    $('#pn').onclick = () => { props.forEach(p => { p.marcado = false; }); desenhar(); };
+    $('#pvolta').onclick = desenharFila;
+    $('#pap').onclick = async () => {
+      const sel = props.filter(p => p.marcado); if (!sel.length) return;
+      $('#pap').disabled = true; $('#pap').textContent = 'Aplicando…';
+      const itens = sel.map(p => ({ linha: p.y.linha, descAntes: p.y.desc, campos: Object.assign(p.cat !== p.y.cat ? { cat: p.cat } : {}, { ciclo: p.ciclo }) }));
+      let ok = 0, falhas = [];
+      try {
+        if (DEMO) ok = itens.length;
+        else for (let i = 0; i < itens.length; i += 40) {
+          const rr = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: chave(), acao: 'editarLote', itens: itens.slice(i, i + 40) }) });
+          const j = await rr.json(); if (!j.ok) throw new Error(j.erro || 'erro');
+          j.res.forEach((x, k) => { if (x.ok) ok++; else falhas.push(sel[i + k].y.desc + ': ' + x.erro); });
+        }
+      } catch (e) { $('#perr').textContent = 'Não aplicou: ' + (e.message || 'sem conexão'); $('#pap').disabled = false; $('#pap').textContent = 'Tentar de novo'; return; }
+      sel.forEach(p => { p.y.feito = true; f.feitos++; if (p.y.chave) f.aprendido[p.y.chave] = p.ciclo; });
+      toast(`✓ ${ok} organizados pela IA${falhas.length ? ' · ' + falhas.length + ' não foram' : ''}`);
+      carregar(false, true); desenharFila();
+    };
+  };
+  desenhar();
 }
 function filaEscolher(x, ciclo, semDesenhar) {
   const f = est.fila; if (!f || !ciclo) return;
@@ -2342,11 +2419,20 @@ function abrirDetalhe(linha) {
       <div><span>Situação</span><b>${esc(x.status || (prev ? 'A realizar' : 'Realizado'))}</b></div>
       <div><span>Conta no mês de</span><b>${x.comp ? nomeMes(x.comp, true) : '—'}</b></div></div>
     <p class="erro" id="derr"></p>
-    <button class="btn" type="submit" id="ds">Salvar alterações</button></form>`;
+    <button class="btn" type="submit" id="ds">Salvar alterações</button>
+    ${prev ? '' : '<button class="btn claro excluir" type="button" id="dexc">Excluir este lançamento</button>'}</form>`;
   $('#folha').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { ed[b.dataset.g] = b.dataset.v; b.parentElement.querySelectorAll('[data-g]').forEach(y => y.setAttribute('aria-pressed', y === b)); });
   $('#dv').oninput = e => { const n = e.target.value.replace(/\D/g, ''); e.target.value = n ? 'R$ ' + (+n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; };
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
   if (volta) $('#fv').onclick = () => abrirExtrato(volta);
+  if ($('#dexc')) $('#dexc').onclick = () => {
+    const b = $('#dexc');
+    if (!b.dataset.conf) { b.dataset.conf = '1'; b.textContent = 'Toque de novo para excluir de vez'; b.classList.add('perigo'); setTimeout(() => { if (b.isConnected) { delete b.dataset.conf; b.textContent = 'Excluir este lançamento'; b.classList.remove('perigo'); } }, 4000); return; }
+    const listas = ['extrato', 'receitas', 'recentes'], antes = listas.map(k => (est.d[k] || []).slice());
+    listas.forEach(k => { if (est.d[k]) est.d[k] = est.d[k].filter(y => y.linha !== x.linha); });
+    gravarFundo({ acao: 'excluir', linha: x.linha, descAntes: x.desc }, () => listas.forEach((k, i) => { est.d[k] = antes[i]; }));
+    toast('Lançamento excluído'); if (volta) abrirExtrato(volta); else fecharLanc(); render(); setTimeout(() => carregar(false, true), 2500);
+  };
   $('#fd').onsubmit = async e => {
     e.preventDefault();
     const campos = {}, err = $('#derr');
