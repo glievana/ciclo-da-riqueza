@@ -140,7 +140,7 @@ main{padding:4px 14px calc(100px + var(--safe-b));max-width:520px;margin:0 auto}
 .cc::after{content:"";position:absolute;right:-50px;top:-50px;width:170px;height:170px;border-radius:50%;border:24px solid rgba(228,167,60,.07)}
 .cc .nome{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
 .cc .nome i{width:10px;height:10px;border-radius:3px}
-#cqtd{flex-wrap:nowrap} #cqtd button{min-width:0;padding-left:2px;padding-right:2px} .cc.inter .nome i{background:#E4A73C} .cc.nubank .nome i{background:#F2CF86}
+.passo-n{display:flex;align-items:center;gap:14px;margin:8px 0 4px}.passo-n button{width:48px;height:48px;border-radius:50%;border:1px solid var(--linha);background:var(--carvao);color:var(--ouro);font:700 24px var(--tit);cursor:pointer}.passo-n b{min-width:110px;text-align:center;font-size:17px} .cc.inter .nome i{background:#E4A73C} .cc.nubank .nome i{background:#F2CF86}
 .cc .valor{font-family:var(--tit);font-size:30px;font-weight:800;margin:10px 0 2px}
 .cc .info{font-size:13px;color:var(--cinza)}
 
@@ -336,7 +336,8 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .ciclos-g button.sug::after{content:'sugestão';position:absolute;top:-9px;right:10px;font-size:11px;font-weight:600;background:var(--ouro);color:var(--carvao);border-radius:6px;padding:1px 6px}
 .ciclos-g button[data-c="Eu mereço"]{color:var(--rubi2)}
 .ciclos-g button:active{transform:scale(.97)}
-.linha-acoes{display:flex;gap:10px;margin-top:12px}
+.imp-todos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}.imp-todos .btn2{margin:0}
+.linha-acoes{display:flex;flex-direction:column;gap:10px;margin-top:12px}.linha-acoes .btn{width:100%}
 .linha-acoes .btn{margin-top:0}
 .feito{text-align:center;padding:30px 10px}
 .feito svg{width:54px;height:54px;color:var(--ok)}
@@ -606,7 +607,8 @@ const IA = { url: (() => { try { return localStorage.getItem('cr_ia_url'); } cat
 const iaOn = () => !!IA.url;
 async function ia(acao, corpo) {
   const h = { 'Content-Type': 'application/json' }; if (IA.anon) { h.Authorization = 'Bearer ' + IA.anon; h.apikey = IA.anon; }
-  const r = await fetch(IA.url, { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ acao }, corpo)) });
+  const espaco = DEMO ? 'demo' : (String(API).split('/s/')[1] || '').slice(0, 14);   // identifica o espaço (não a pessoa) para contar o uso da IA
+  const r = await fetch(IA.url, { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ acao, espaco }, corpo)) });
   const j = await r.json().catch(() => ({ ok: false, erro: 'Resposta inválida da IA' }));
   if (!j.ok) throw new Error(j.erro || 'A IA não respondeu'); return j;
 }
@@ -1549,6 +1551,13 @@ async function entenderFala(texto) {
 }
 // Planilha sem configuração de piloto (a original): os 2 cartões da planilha ficam como estão e os extras
 // (até 6) são cadastrados aqui. O servidor guarda a lista, cria a forma de pagamento e calcula a fatura.
+// quantidade de cartões na configuração (0 a 20): mostra os blocos e atualiza o número
+function qtdCartoes(n) {
+  const q = $('#cqtd'); if (!q) return; n = Math.max(0, Math.min(20, n)); q.dataset.n = n;
+  $('#cqn').textContent = n === 0 ? 'Nenhum' : n + (n === 1 ? ' cartão' : ' cartões');
+  document.querySelectorAll('.cfg-cartao[data-c]').forEach(x => { x.hidden = +x.dataset.c >= n; });
+  const novo = document.querySelector(`.cfg-cartao[data-c="${n - 1}"]`); if (novo && !novo.querySelector('.cfg-cn').value) novo.scrollIntoView({ block: 'nearest' });
+}
 function abrirCartoesExtras() {
   const ex = cartoesExtras().map(x => ({ nome: String(x.nome).replace(/^Cartão\s+/, ''), fech: x.fech, venc: x.venc, limite: x.limite }));
   const linha = (x, i) => `<div class="cfg-cartao ce" data-i="${i}">
@@ -1558,7 +1567,7 @@ function abrirCartoesExtras() {
         <div class="campo"><label>Vence dia</label><input type="number" inputmode="numeric" min="1" max="31" class="cfg-cv" value="${x.venc || ''}"></div>
         <div class="campo"><label>Limite</label><input inputmode="decimal" class="cfg-cl" placeholder="R$ 0,00" value="${moedaTxt(x.limite)}"></div></div></div>`;
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Outros cartões</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
-    <p class="sub" style="margin:2px 0 12px">${esc(curtoCartao(0))} e ${esc(curtoCartao(1))} continuam vindo do banco. Cadastre aqui os outros cartões (até 6). As compras neles são lançadas no app e caem na fatura certa pelo dia de fechamento.</p>
+    <p class="sub" style="margin:2px 0 12px">${esc(curtoCartao(0))} e ${esc(curtoCartao(1))} continuam vindo do banco. Cadastre aqui os outros cartões. As compras neles são lançadas no app e caem na fatura certa pelo dia de fechamento.</p>
     <div id="celist">${ex.map(linha).join('')}</div>
     <button type="button" class="btn claro" id="ceadd" style="margin-top:10px">Adicionar cartão</button>
     <p class="erro" id="ceerr" role="alert"></p><button type="button" class="btn" id="cesalva">Salvar cartões</button>`;
@@ -1566,7 +1575,7 @@ function abrirCartoesExtras() {
   const prep = el => { mascaraMoeda(el.querySelector('.cfg-cl')); el.querySelector('.cfg-rm').onclick = () => { el.remove(); renum(); }; };
   const renum = () => lista.querySelectorAll('.ce').forEach((el, i) => { el.querySelector('label').textContent = 'Banco do cartão ' + (i + 3); });
   lista.querySelectorAll('.ce').forEach(prep);
-  $('#ceadd').onclick = () => { if (lista.querySelectorAll('.ce').length >= 6) { toast('Cabem até 6 cartões aqui (8 no total).'); return; }
+  $('#ceadd').onclick = () => { if (lista.querySelectorAll('.ce').length >= 18) { toast('Limite de cartões atingido.'); return; }
     lista.insertAdjacentHTML('beforeend', linha({}, lista.querySelectorAll('.ce').length)); const el = lista.lastElementChild; prep(el); el.querySelector('.cfg-cn').focus(); };
   if (!ex.length) $('#ceadd').click();
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
@@ -1589,8 +1598,8 @@ function abrirCartoesExtras() {
 }
 function abrirLancManter() { const v = $('#lv').value, ds = $('#ld').value, f = $('#lf').value, t = $('#lt').value; novo.forma = f; abrirLanc(); $('#lv').value = v; $('#ld').value = ds; $('#lt').value = t; }
 function fecharLanc() {
-  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  const f = $('#folha'); f.style.transform = ''; f.classList.remove('on'); $('#veu').classList.remove('on');
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (x) {}
+  const f = $('#folha'), v = $('#veu'); if (f) { f.style.transform = ''; f.classList.remove('on'); } if (v) v.classList.remove('on');
   if (est.fila) { const mudou = est.fila.feitos > 0; est.fila = null; filaEnviar().then(() => { if (mudou) carregar(false, true); }); }
   if (document.body.classList.contains('travado')) { document.body.classList.remove('travado'); document.body.style.top = ''; scrollTo(0, est.rolagem || 0); }
 }
@@ -1602,6 +1611,29 @@ function arrastarParaFechar(el) {
   el.addEventListener('touchend', () => { f.style.transition = ''; if (dy > 90) fecharLanc(); else f.style.transform = ''; y0 = null; });
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#folha') && $('#folha').classList.contains('on')) fecharLanc(); });
+// Proteções de tela (iPhone): toque repetido no mesmo botão é ignorado por um instante, e a tela nunca fica presa escura.
+let toqueUlt = null, toqueEm = 0;
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, [role="button"], .clic, [data-acao], [data-cic], [data-ext], [data-kpi], [data-mm]');
+  if (!t || t.hasAttribute('data-rapido') || t.closest('[data-rapido]')) return;
+  const agora = Date.now();
+  if (t === toqueUlt && agora - toqueEm < 450) { e.stopPropagation(); e.preventDefault(); return; }
+  toqueUlt = t; toqueEm = agora;
+}, true);
+['input', 'change'].forEach(ev => document.addEventListener(ev, () => { toqueUlt = null; }, true));
+function destravarTela() {
+  try {
+    const f = $('#folha'), v = $('#veu'), aberta = f && f.classList.contains('on');
+    if (aberta && !f.textContent.trim()) { fecharLanc(); return; }
+    if (!aberta && v && v.classList.contains('on')) v.classList.remove('on');
+    if (!aberta && document.body.classList.contains('travado')) { document.body.classList.remove('travado'); document.body.style.top = ''; }
+    if (est.d && $('#main') && !$('#main').textContent.trim()) render();
+  } catch (x) {}
+}
+window.addEventListener('error', () => setTimeout(destravarTela, 50));
+window.addEventListener('unhandledrejection', () => setTimeout(destravarTela, 50));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) destravarTela(); });
+window.addEventListener('pageshow', () => destravarTela());
 async function salvarLanc(e) {
   e.preventDefault();
   const valor = +($('#lv').value.replace(/\D/g, '')) / 100, err = $('#lerr');
@@ -1641,15 +1673,18 @@ document.addEventListener('click', async e => {
 
 // ---------------- IMPORTAR EXTRATO OU FATURA (OFX ou CSV): o arquivo é lido aqui no aparelho; mostra a prévia e só grava o que estiver marcado
 const imp = { itens: [], forma: '', arq: '' };
+// formas da importação: contas e só os cartões cadastrados (sem "Cartão 2" de modelo)
+const formasImport = () => (est.d.listas.formas || []).filter(f => !/^Cartão/i.test(f) || cartoesExtras().some(x => x.nome === f) || (nomesCartao().indexOf(f) >= 0 && (!piloto() || cartaoAtivo(nomesCartao().indexOf(f)))));
+const nomeForma = f => /^Cartão\s/i.test(f) ? 'Cartão ' + f.replace(/^Cartão\s+/i, '') : f;
 function abrirImportar() {
-  const fs = est.d.listas.formas || []; if (!imp.forma || !fs.includes(imp.forma)) imp.forma = fs[0] || '';
+  const fs = formasImport(); if (!imp.forma || !fs.includes(imp.forma)) imp.forma = fs.find(f => !/^Cartão/i.test(f)) || fs[0] || '';
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Importar extrato ou fatura</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
     <p class="sub" style="margin:2px 0 10px">Use o arquivo que o app do banco exporta: OFX, CSV${iaOn() ? ' ou PDF' : ''}. Nada é gravado antes de vocês conferirem.${iaOn() ? ' O PDF é lido pela IA do app; OFX e CSV são lidos aqui no aparelho.' : ''}</p>
-    <div class="campo"><label for="iforma">De onde é o arquivo</label><select id="iforma">${fs.map(f => `<option ${f === imp.forma ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+    <div class="campo"><label for="iforma">De onde é o arquivo</label><select id="iforma">${fs.map(f => `<option value="${esc(f)}" ${f === imp.forma ? 'selected' : ''}>${esc(nomeForma(f))}</option>`).join('')}<option value="__novo">+ Cadastrar um cartão</option></select></div>
     <label class="btn2" style="margin-top:12px"><input type="file" id="iarq" accept=".ofx,.csv,.txt,.qfx,text/csv${iaOn() ? ',.pdf,application/pdf' : ''}" hidden>${svg('fila', 1.8)}Escolher arquivo</label>
     <div id="iprev"></div>`;
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
-  $('#iforma').onchange = e => { imp.forma = e.target.value; if (imp.bruto) montarImport(imp.bruto); };
+  $('#iforma').onchange = e => { if (e.target.value === '__novo') { e.target.value = imp.forma; cadastrarCartaoImport(); return; } imp.forma = e.target.value; if (imp.bruto) montarImport(imp.bruto); };
   $('#iarq').onchange = async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     if (f.size > 3e6) { $('#iprev').innerHTML = '<p class="erro">Arquivo grande demais (máximo 3 MB).</p>'; return; }
@@ -1676,8 +1711,15 @@ async function lerPDF(buf, nome) {   // extrato ou fatura em PDF: a IA lê e dev
     let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
     const j = await ia('extrato', { pdf: { base64: btoa(bin) }, hoje: est.d.geradoEm.slice(0, 10) });
     if (!j.linhas || !j.linhas.length) throw new Error('Não achei movimentações neste PDF. Confira se é o extrato ou a fatura, ou use OFX.');
-    const fsx = est.d.listas.formas || [], troca = c => { if (c) { imp.forma = c; if ($('#iforma')) $('#iforma').value = c; } };
-    if (j.tipo === 'fatura_cartao' && !/^Cartão/i.test(imp.forma)) troca(fsx.find(x => /^Cartão/i.test(x)));
+    const fsx = formasImport(), troca = c => { if (c) { imp.forma = c; if ($('#iforma')) $('#iforma').value = c; } };
+    const sem = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const doBanco = j.banco ? fsx.find(x => /^Cartão/i.test(x) && sem(x).includes(sem(j.banco).split(/\s+/)[0])) : null;
+    if (j.tipo === 'fatura_cartao' && !fsx.some(x => /^Cartão/i.test(x))) {
+      imp.arq = nome; imp.bruto = { linhas: j.linhas, positivoEhGasto: false };
+      box.innerHTML = `<div class="cartao imp-res"><b>Esta é uma fatura de cartão${j.banco ? ' (' + esc(j.banco) + ')' : ''}</b><span>Para as compras caírem na fatura certa, cadastre o cartão primeiro. Depois é só escolher o arquivo de novo.</span></div><button type="button" class="btn" id="icad">Cadastrar o cartão</button>`;
+      $('#icad').onclick = cadastrarCartaoImport; return;
+    }
+    if (j.tipo === 'fatura_cartao' && (doBanco || !/^Cartão/i.test(imp.forma))) troca(doBanco || fsx.find(x => /^Cartão/i.test(x)));
     if (j.tipo === 'extrato_conta' && /^Cartão/i.test(imp.forma)) troca(fsx.find(x => !/^Cartão/i.test(x)));
     imp.arq = nome; imp.bruto = { linhas: j.linhas, positivoEhGasto: false };
     montarImport(imp.bruto);
@@ -1767,20 +1809,48 @@ function desenharImport() {
   const ign = it.length - mc.length;
   $('#iprev').innerHTML = `<div class="cartao imp-res"><b>${esc(imp.arq)}</b><span>${it.length} linha${it.length === 1 ? '' : 's'} · ${mc.length} para lançar (${brl(tot)})${ign ? ' · ' + ign + ' fora' : ''}</span>
       ${semCiclo ? `<small>${semCiclo} sem ciclo conhecido vão para a fila de classificação.</small>` : ''}</div>
+    <div class="imp-todos"><button type="button" class="btn2" id="itodos">Marcar todos</button><button type="button" class="btn2" id="inenhum">Desmarcar todos</button></div>
     <ul class="lista imp-l">${it.map(x => `<li><label class="imp-i ${x.marcado ? '' : 'off'}"><input type="checkbox" data-ii="${x.i}" ${x.marcado ? 'checked' : ''}>
       <span class="t"><b>${esc(x.desc || '(sem descrição)')}</b><small>${dataBr(x.data)}${x.parcela ? ' · parcela ' + x.parcela : ''} · ${x.fora ? `<em class="risco">${esc(x.fora)}</em>` : (x.aviso ? `<em class="risco">${esc(x.aviso)}</em> · ` : '') + esc(x.cat) + ' · ' + `<em class="${x.ciclo === 'A classificar' ? 'risco' : 'ok'}">${esc(x.ciclo)}</em>`}</small></span>
       <span class="v ${x.tipo === 'Receita' ? 'ok' : ''}">${x.tipo === 'Receita' ? '+' : ''}${brl(x.valor)}</span></label></li>`).join('')}</ul>
     <button class="btn" type="button" id="igo" ${mc.length ? '' : 'disabled'}>Lançar ${mc.length} ${mc.length === 1 ? 'item' : 'itens'}</button>
     <p class="nota">Itens já lançados (mesmo valor, até 3 dias de diferença) e pagamentos de fatura ficam desmarcados para não contar duas vezes. Toque num item para marcar ou desmarcar.</p>`;
   $('#iprev').querySelectorAll('[data-ii]').forEach(c => c.onchange = () => { const x = imp.itens[+c.dataset.ii]; x.marcado = c.checked; if (x.marcado && x.tipo === 'Receita' && x.ciclo !== 'Receita') x.ciclo = 'Receita'; desenharImport(); });
-  $('#igo').onclick = () => {
-    const mc2 = imp.itens.filter(x => x.marcado); if (!mc2.length) return;
-    const resp = localStorage.getItem(LS.resp) || '';
-    mc2.forEach(x => gravarFundo({ acao: 'lancar', l: { tipo: x.tipo, valor: x.valor, desc: x.desc, cat: x.cat, ciclo: x.ciclo === 'A classificar' ? '' : x.ciclo, resp, forma: imp.forma, data: x.data, parcela: x.parcela || undefined } }));
-    imp.bruto = null; imp.itens = []; fecharLanc();
-    toast(DEMO ? 'Demonstração: ' + mc2.length + ' itens conferidos, nada é gravado' : 'Lançando ' + mc2.length + ' itens…');
-  };
+  $('#itodos').onclick = () => { imp.itens.forEach(x => { x.marcado = true; if (x.tipo === 'Receita' && x.ciclo !== 'Receita') x.ciclo = 'Receita'; }); desenharImport(); };
+  $('#inenhum').onclick = () => { imp.itens.forEach(x => { x.marcado = false; }); desenharImport(); };
+  $('#igo').onclick = () => { const mc2 = imp.itens.filter(x => x.marcado); if (mc2.length) enviarImport(mc2); };
 }
+// grava a importação em lotes (um pedido por lote), mostra o andamento e no fim diz o que entrou e o que não entrou
+async function enviarImport(itens) {
+  const box = $('#iprev'); if (!box) return;
+  const resp = localStorage.getItem(LS.resp) || '';
+  const ls = itens.map(x => ({ tipo: x.tipo, valor: x.valor, desc: x.desc, cat: x.cat, ciclo: x.tipo === 'Receita' ? 'Receita' : (x.ciclo || 'A classificar'), resp, forma: imp.forma, data: x.data, parcela: x.parcela || undefined }));
+  if (DEMO) { imp.bruto = null; imp.itens = []; fecharLanc(); toast('Demonstração: ' + ls.length + ' itens conferidos, nada é gravado'); return; }
+  const post = async corpo => { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ k: chave() }, corpo)) }); return r.json(); };
+  const amigavel = e => /forma de pagamento/i.test(e) ? 'o cartão ou a conta escolhida não existe na planilha' : /categoria/i.test(e) ? 'categoria que não existe na planilha' : /data/i.test(e) ? 'data inválida' : /valor/i.test(e) ? 'valor inválido' : /bloqueio|lock/i.test(e) ? 'a planilha estava ocupada; tente de novo' : (e || 'erro desconhecido');
+  let ok = 0; const falhas = [];
+  box.innerHTML = `<div class="cartao imp-res" role="status"><b id="iprog">Gravando ${ls.length} ${ls.length === 1 ? 'item' : 'itens'}…</b><span>Não feche esta tela. Leva alguns segundos.</span><div class="barra"><i id="ibarra" style="width:3%"></i></div></div>`;
+  for (let i = 0; i < ls.length; i += 40) {
+    const lote = ls.slice(i, i + 40); let res;
+    try { const j = await post({ acao: 'lancarLote', itens: lote }); if (!j.ok || !Array.isArray(j.res)) throw new Error(j.erro || 'lote'); res = j.res; }
+    catch (x) {   // planilha ainda sem o lote: grava um por um
+      res = []; for (const l of lote) { try { const j = await post({ acao: 'lancar', l }); res.push(j.ok ? { ok: true } : { ok: false, erro: j.erro }); } catch (e) { res.push({ ok: false, erro: 'sem conexão' }); } }
+    }
+    res.forEach((r, k) => { if (r && r.ok) ok++; else falhas.push({ x: itens[i + k], erro: amigavel(r && r.erro) }); });
+    const feito = Math.min(ls.length, i + lote.length); if ($('#iprog')) { $('#iprog').textContent = `Gravando… ${feito} de ${ls.length}`; $('#ibarra').style.width = (feito / ls.length * 100).toFixed(0) + '%'; }
+  }
+  if (!$('#iprev')) { toast(ok + ' lançados' + (falhas.length ? ', ' + falhas.length + ' não entraram' : '')); carregar(false, true); return; }
+  if (!falhas.length) { imp.bruto = null; imp.itens = []; }
+  box.innerHTML = `<div class="cartao imp-res"><b>${ok ? `✓ ${ok} ${ok === 1 ? 'lançamento entrou' : 'lançamentos entraram'}` : 'Nada entrou'}</b>${ok ? `<span>Os que estavam sem ciclo estão em Classificar.</span>` : ''}</div>
+    ${falhas.length ? `<p class="erro" style="margin:10px 2px 6px">${falhas.length} não ${falhas.length === 1 ? 'entrou' : 'entraram'}:</p><ul class="lista imp-l">${falhas.map(f => `<li><span class="t"><b>${esc(f.x.desc || '(sem descrição)')}</b><small>${dataBr(f.x.data)} · <em class="risco">${esc(f.erro)}</em></small></span><span class="v">${brl(f.x.valor)}</span></li>`).join('')}</ul>
+      <button type="button" class="btn claro" id="irep">Tentar de novo os que não entraram</button>` : ''}
+    <button type="button" class="btn" id="iver">Ver no ciclo</button>`;
+  $('#iver').onclick = () => { fecharLanc(); carregar(false, true); };
+  const rep = $('#irep'); if (rep) rep.onclick = () => enviarImport(falhas.map(f => f.x));
+  carregar(false, true);
+}
+// abre o cadastro de cartão a partir da importação
+function cadastrarCartaoImport() { fecharLanc(); setTimeout(() => { const b = document.createElement('button'); b.dataset.acao = 'novo-cartao'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, 320); }
 
 // ---------------- FILA DE CLASSIFICAÇÃO (um toque por lançamento; o app aprende pela descrição)
 const CICLOS_DESP = ['Padrão de vida', 'Investimento', 'Alavancagem', 'Eu mereço'];
@@ -2324,12 +2394,12 @@ function telaConfig(editar) {
       <h2 class="cfg-h2">2. Receitas que se repetem</h2>
       <p class="nota">Salário, adiantamento, vale, pró-labore, aluguel recebido, pensão… Dê o nome que fizer sentido para você. O app cria a receita prevista de cada mês e, quando cair, é só tocar em Recebi.</p>
       <div id="cextras"></div>
-      <button type="button" class="btn claro" id="cmaisrec" style="margin-top:10px">Adicionar receita</button>
+      <button type="button" class="btn claro" id="cmaisrec" data-rapido style="margin-top:10px">Adicionar receita</button>
       <p class="nota" style="margin-top:10px">Receita que varia (Uber, comissão, venda)? Lance quando entrar: toque no + e escolha Receita, ou em Mês › Receitas do mês.</p>
       <h2 class="cfg-h2">3. Cartões de crédito</h2>
-      <p class="nota">Quantos cartões de crédito vocês usam? Toque em 0 se não usam nenhum. Dá para cadastrar até 8.</p>
-      <div class="seg" role="group" aria-label="Quantos cartões" id="cqtd">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === nCart}">${n}</button>`).join('')}</div>
-      ${[0, 1, 2, 3, 4, 5, 6, 7].map(blocoCartao).join('')}
+      <p class="nota">Quantos cartões de crédito vocês usam? Use o − e o +.</p>
+      <div class="passo-n" role="group" aria-label="Quantos cartões" id="cqtd" data-n="${nCart}"><button type="button" data-d="-1" data-rapido aria-label="Um cartão a menos">−</button><b id="cqn" aria-live="polite">${nCart === 0 ? 'Nenhum' : nCart + (nCart === 1 ? ' cartão' : ' cartões')}</b><button type="button" data-d="1" data-rapido aria-label="Um cartão a mais">+</button></div>
+      ${Array.from({ length: 20 }, (_, i) => i).map(blocoCartao).join('')}
       <h2 class="cfg-h2">4. Contas fixas do mês</h2>
       <p class="nota">Tudo que se repete todo mês: aluguel, condomínio, luz, financiamento ou aluguel de carro, consórcio, escola… Toque para adicionar ou use "Adicionar outra conta" para qualquer outra. O app mostra o que já foi pago e o que falta.</p>
       <div class="chips" id="csug">${CR_SUG_FIXAS.map(([n, ct]) => `<button type="button" data-n="${esc(n)}" data-c="${esc(ct)}">+ ${esc(n)}</button>`).join('')}</div>
@@ -2350,10 +2420,7 @@ function telaConfig(editar) {
   const nomeSal = () => f.querySelectorAll('.cfg-rp').forEach(sel => { sel.options[0].textContent = $('#cn0').value.trim() || 'Você'; sel.options[1].textContent = $('#cn1').value.trim() || 'Outra pessoa'; });
   $('#cn0').oninput = nomeSal; $('#cn1').oninput = nomeSal;
   $('#ccasal').onchange = e => { $('#cn1b').hidden = !e.target.checked; f.querySelectorAll('.cfg-rp').forEach(x => x.style.display = e.target.checked ? '' : 'none'); };
-  $('#cqtd').querySelectorAll('button').forEach(b => b.onclick = () => {
-    $('#cqtd').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    f.querySelectorAll('.cfg-cartao').forEach(x => { x.hidden = +x.dataset.c >= +b.dataset.n; });
-  });
+  $('#cqtd').querySelectorAll('button').forEach(b => b.onclick = () => qtdCartoes(+$('#cqtd').dataset.n + +b.dataset.d));
   $('#cmeta').querySelectorAll('button').forEach(b => b.onclick = () => $('#cmeta').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)));
   const addFixa = fo => { $('#cfixas').insertAdjacentHTML('beforeend', linhaFixa(fo)); const r = $('#cfixas').lastElementChild; mascaraMoeda(r.querySelector('.cfg-fv')); return r; };
   $('#cmais').onclick = () => addFixa({}).querySelector('.cfg-fn').focus();
@@ -2391,7 +2458,7 @@ function telaConfig(editar) {
       salarios.push({ pessoa: pes, desc, dia: +r.querySelector('.cfg-rd').value || 1, valor: v });
     }
     if (salarios.length > 8) { err.textContent = 'Cabem até 8 receitas que se repetem. Tire alguma.'; return; }
-    const nC = +$('#cqtd').querySelector('[aria-pressed="true"]').dataset.n, cartoes = [];
+    const nC = +$('#cqtd').dataset.n, cartoes = [];
     for (let i = 0; i < nC; i++) {
       const bl = f.querySelector(`.cfg-cartao[data-c="${i}"]`), nome = bl.querySelector('.cfg-cn').value.trim();
       const fech = +bl.querySelector('.cfg-cf').value, venc = +bl.querySelector('.cfg-cv').value;
@@ -2488,7 +2555,7 @@ function abrirCategorias(k) {
   mostrarFolha('Categorias'); $('#folha').scrollTop = 0;
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-acao="categorias"]')) abrirCategorias(); });
-document.addEventListener('click', e => { if (!e.target.closest('[data-acao="novo-cartao"]')) return; if (!piloto()) { abrirCartoesExtras(); return; } telaConfig(true); setTimeout(() => { const q = $('#cqtd'); if (q) { q.scrollIntoView({ block: 'center' }); const n = Math.min(8, (cfgApp().cartoes || []).length + 1), b = q.querySelector(`[data-n="${n}"]`); if (b) b.click(); const bl = document.querySelector(`.cfg-cartao[data-c="${n - 1}"] .cfg-cn`); if (bl) bl.focus(); } }, 50); });
+document.addEventListener('click', e => { if (!e.target.closest('[data-acao="novo-cartao"]')) return; if (!piloto()) { abrirCartoesExtras(); return; } telaConfig(true); setTimeout(() => { const q = $('#cqtd'); if (q) { q.scrollIntoView({ block: 'center' }); const n = Math.min(20, (cfgApp().cartoes || []).length + 1); qtdCartoes(n); const bl = document.querySelector(`.cfg-cartao[data-c="${n - 1}"] .cfg-cn`); if (bl) bl.focus(); } }, 50); });
 
 // ---------------- CAIXAS DO CICLO E PARCELAS CLICÁVEIS
 function abrirKpi(qual) {
