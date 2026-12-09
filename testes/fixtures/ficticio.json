@@ -1,0 +1,574 @@
+{
+ "_sobre": "Casal fictício para comparar os cálculos do app com as fórmulas da planilha. Nenhum dado real. Mesmos dados foram digitados na cópia 'Ciclo da Riqueza — teste de cálculos (dados fictícios)' da planilha modelo; o resultado das fórmulas está em ficticio-planilha.json.",
+ "hoje": "2026-12-09T10:00",
+ "config": {
+  "pessoas": [
+   {
+    "nome": "Ana"
+   },
+   {
+    "nome": "Beto"
+   }
+  ],
+  "meta": 0.1,
+  "mes_inicial": "2026-06",
+  "pronto": true,
+  "investido_inicial": 5000,
+  "aporte_min": 500,
+  "aporte_max": 750,
+  "cdi": 0.1365,
+  "pct_cdi": 1,
+  "ir": 0.15
+ },
+ "cartoes": [
+  {
+   "nome": "Cartão Inter",
+   "titular": "Beto",
+   "limite": 6000,
+   "dia_fechamento": 28,
+   "dia_vencimento": 5,
+   "ordem": 0
+  },
+  {
+   "nome": "Cartão Nubank",
+   "titular": "Ana",
+   "limite": 4000,
+   "dia_fechamento": 1,
+   "dia_vencimento": 8,
+   "ordem": 1
+  }
+ ],
+ "compras": [
+  {
+   "id": "c0000000-0000-0000-0000-000000000001",
+   "descricao": "Geladeira",
+   "forma": "Cartão Inter",
+   "valor_parcela": 400,
+   "parcelas": 3,
+   "primeira_fatura": "2026-11",
+   "categoria": "Casa/Utilidades",
+   "ciclo": "Padrão de vida"
+  },
+  {
+   "id": "c0000000-0000-0000-0000-000000000002",
+   "descricao": "Celular",
+   "forma": "Cartão Nubank",
+   "valor_parcela": 250,
+   "parcelas": 6,
+   "primeira_fatura": "2026-12",
+   "categoria": "Eletrônicos",
+   "ciclo": "Eu mereço"
+  }
+ ],
+ "previsao": [
+  {
+   "categoria": "Salário (ele)",
+   "mes": "base",
+   "valor": 5000
+  },
+  {
+   "categoria": "Salário (ela)",
+   "mes": "base",
+   "valor": 3500
+  },
+  {
+   "categoria": "Uber/99",
+   "mes": "base",
+   "valor": 400
+  },
+  {
+   "categoria": "13º/Férias",
+   "mes": "2026-12",
+   "valor": 2000
+  },
+  {
+   "categoria": "Mercado",
+   "mes": "base",
+   "valor": 600
+  },
+  {
+   "categoria": "Moradia",
+   "mes": "base",
+   "valor": 1800
+  },
+  {
+   "categoria": "Moradia",
+   "mes": "2026-12",
+   "valor": 1900
+  },
+  {
+   "categoria": "Restaurante/Delivery",
+   "mes": "base",
+   "valor": 300
+  },
+  {
+   "categoria": "Contas da casa",
+   "mes": "base",
+   "valor": 350
+  },
+  {
+   "categoria": "Outras receitas",
+   "mes": "2026-08",
+   "valor": 1000,
+   "_obs": "já vinha digitado na planilha modelo"
+  },
+  {
+   "categoria": "Outras receitas",
+   "mes": "2026-09",
+   "valor": 1000,
+   "_obs": "já vinha digitado na planilha modelo"
+  },
+  {
+   "categoria": "Outras receitas",
+   "mes": "2026-10",
+   "valor": 1000,
+   "_obs": "já vinha digitado na planilha modelo"
+  }
+ ],
+ "lancamentos": [
+  [
+   "2026-06-05",
+   "Salário Beto",
+   "Salário (ele)",
+   "Receita",
+   "Pix/Conta",
+   "Ele",
+   5000
+  ],
+  [
+   "2026-07-05",
+   "Salário Beto",
+   "Salário (ele)",
+   "Receita",
+   "Pix/Conta",
+   "Ele",
+   5000
+  ],
+  [
+   "2026-08-05",
+   "Salário Beto",
+   "Salário (ele)",
+   "Receita",
+   "Pix/Conta",
+   "Ele",
+   5000
+  ],
+  [
+   "2026-09-05",
+   "Salário Beto",
+   "Salário (ele)",
+   "Receita",
+   "Pix/Conta",
+   "Ele",
+   5000
+  ],
+  [
+   "2026-10-05",
+   "Salário Beto",
+   "Salário (ele)",
+   "Receita",
+   "Pix/Conta",
+   "Ele",
+   5100
+  ],
+  [
+   "2026-11-05",
+   "Salário Beto",
+   "Salário (ele)",
+   "Receita",
+   "Pix/Conta",
+   "Ele",
+   5100
+  ],
+  [
+   "2026-12-05",
+   "Salário Beto",
+   "Salário (ele)",
+   "Receita",
+   "Pix/Conta",
+   "Ele",
+   5100
+  ],
+  [
+   "2026-06-20",
+   "Salário Ana",
+   "Salário (ela)",
+   "Receita",
+   "Pix/Conta",
+   "Ela",
+   3500
+  ],
+  [
+   "2026-07-20",
+   "Salário Ana",
+   "Salário (ela)",
+   "Receita",
+   "Pix/Conta",
+   "Ela",
+   3500
+  ],
+  [
+   "2026-09-20",
+   "Salário Ana",
+   "Salário (ela)",
+   "Receita",
+   "Pix/Conta",
+   "Ela",
+   3500
+  ],
+  [
+   "2026-10-20",
+   "Salário Ana",
+   "Salário (ela)",
+   "Receita",
+   "Pix/Conta",
+   "Ela",
+   3500
+  ],
+  [
+   "2026-11-20",
+   "Salário Ana",
+   "Salário (ela)",
+   "Receita",
+   "Pix/Conta",
+   "Ela",
+   3500
+  ],
+  [
+   "2026-12-20",
+   "Salário Ana",
+   "Salário (ela)",
+   "Receita",
+   "Pix/Conta",
+   "Ela",
+   3500
+  ],
+  [
+   "2026-12-18",
+   "13º Beto",
+   "13º/Férias",
+   "Receita",
+   "Pix/Conta",
+   "Ele",
+   2000
+  ],
+  [
+   "2027-01-10",
+   "Freela",
+   "Outras receitas",
+   "Receita",
+   "Pix/Conta",
+   "Ela",
+   800
+  ],
+  [
+   "2026-06-10",
+   "Aluguel",
+   "Moradia",
+   "Despesa",
+   "Boleto",
+   "Casal",
+   1800
+  ],
+  [
+   "2026-07-10",
+   "Aluguel",
+   "Moradia",
+   "Despesa",
+   "Boleto",
+   "Casal",
+   1800
+  ],
+  [
+   "2026-08-10",
+   "Aluguel",
+   "Moradia",
+   "Despesa",
+   "Boleto",
+   "Casal",
+   1800
+  ],
+  [
+   "2026-09-10",
+   "Aluguel",
+   "Moradia",
+   "Despesa",
+   "Boleto",
+   "Casal",
+   1800
+  ],
+  [
+   "2026-10-10",
+   "Aluguel",
+   "Moradia",
+   "Despesa",
+   "Boleto",
+   "Casal",
+   1800
+  ],
+  [
+   "2026-11-10",
+   "Aluguel",
+   "Moradia",
+   "Despesa",
+   "Boleto",
+   "Casal",
+   1800
+  ],
+  [
+   "2026-12-10",
+   "Aluguel",
+   "Moradia",
+   "Despesa",
+   "Boleto",
+   "Casal",
+   1900
+  ],
+  [
+   "2026-06-15",
+   "Supermercado",
+   "Mercado",
+   "Despesa",
+   "Cartão Inter",
+   "Casal",
+   420.35
+  ],
+  [
+   "2026-07-29",
+   "Supermercado",
+   "Mercado",
+   "Despesa",
+   "Cartão Inter",
+   "Casal",
+   300
+  ],
+  [
+   "2026-08-28",
+   "Supermercado",
+   "Mercado",
+   "Despesa",
+   "Cartão Inter",
+   "Casal",
+   512.9
+  ],
+  [
+   "2026-11-12",
+   "Supermercado",
+   "Mercado",
+   "Despesa",
+   "Cartão Inter",
+   "Casal",
+   380
+  ],
+  [
+   "2026-08-03",
+   "Restaurante",
+   "Restaurante/Delivery",
+   "Despesa",
+   "Cartão Nubank",
+   "Casal",
+   150
+  ],
+  [
+   "2026-08-10",
+   "Restaurante (estorno)",
+   "Restaurante/Delivery",
+   "Estorno",
+   "Cartão Nubank",
+   "Casal",
+   40
+  ],
+  [
+   "2026-11-30",
+   "iFood",
+   "Restaurante/Delivery",
+   "Despesa",
+   "Cartão Nubank",
+   "Ela",
+   90.5
+  ],
+  [
+   "2026-07-06",
+   "Aporte CDB",
+   "Investimentos",
+   "Despesa",
+   "Pix/Conta",
+   "Casal",
+   600
+  ],
+  [
+   "2026-09-06",
+   "Aporte CDB",
+   "Investimentos",
+   "Despesa",
+   "Pix/Conta",
+   "Casal",
+   800
+  ],
+  [
+   "2026-11-06",
+   "Aporte Tesouro",
+   "Investimentos",
+   "Despesa",
+   "Pix/Conta",
+   "Casal",
+   500
+  ],
+  [
+   "2026-10-15",
+   "Curso de programação",
+   "Educação",
+   "Despesa",
+   "Boleto",
+   "Ela",
+   350,
+   {
+    "ciclo": "Alavancagem"
+   }
+  ],
+  [
+   "2026-10-20",
+   "PIX ENVIADO J SILVA",
+   "Outros",
+   "Despesa",
+   "Pix/Conta",
+   "Casal",
+   75
+  ],
+  [
+   "2026-09-12",
+   "Transferência para a mãe (empréstimo)",
+   "Outros",
+   "Despesa",
+   "Pix/Conta",
+   "Ele",
+   1000,
+   {
+    "ciclo": "Fora do ciclo"
+   }
+  ],
+  [
+   "2026-08-22",
+   "Cinema",
+   "Lazer",
+   "Despesa",
+   "Pix/Conta",
+   "Casal",
+   80,
+   {
+    "ciclo": "Padrão de vida"
+   }
+  ],
+  [
+   "2026-10-12",
+   "Geladeira",
+   "Casa/Utilidades",
+   "Despesa",
+   "Cartão Inter",
+   "Casal",
+   400,
+   {
+    "compra": 1,
+    "parcela": [
+     1,
+     3
+    ]
+   }
+  ],
+  [
+   "2026-11-12",
+   "Geladeira",
+   "Casa/Utilidades",
+   "Despesa",
+   "Cartão Inter",
+   "Casal",
+   400,
+   {
+    "compra": 1,
+    "parcela": [
+     2,
+     3
+    ],
+    "fatura": "2026-12"
+   }
+  ],
+  [
+   "2026-11-20",
+   "Celular",
+   "Eletrônicos",
+   "Despesa",
+   "Cartão Nubank",
+   "Ana",
+   250,
+   {
+    "compra": 2,
+    "parcela": [
+     1,
+     6
+    ]
+   }
+  ],
+  [
+   "2026-12-02",
+   "Internet (prevista)",
+   "Contas da casa",
+   "Despesa",
+   "Débito automático",
+   "Casal",
+   120,
+   {
+    "origem": "previsto"
+   }
+  ],
+  [
+   "2026-12-15",
+   "Conta de luz",
+   "Contas da casa",
+   "Despesa",
+   "Débito automático",
+   "Casal",
+   210
+  ],
+  [
+   "2027-01-15",
+   "IPVA",
+   "Carro",
+   "Despesa",
+   "Boleto",
+   "Ele",
+   1200
+  ]
+ ],
+ "investimentos": [
+  {
+   "data": "2026-10-10",
+   "tipo": "Aporte",
+   "valor": 1000,
+   "onde": "Corretora"
+  },
+  {
+   "data": "2026-11-15",
+   "tipo": "Resgate",
+   "valor": 300,
+   "onde": "Corretora"
+  }
+ ],
+ "corridas": [
+  {
+   "data": "2026-08-12",
+   "plataforma": "Uber",
+   "horas": 5,
+   "km": 120,
+   "ganhos": 300,
+   "gorjetas": 20
+  },
+  {
+   "data": "2026-12-03",
+   "plataforma": "99",
+   "horas": 3,
+   "km": 70,
+   "ganhos": 200,
+   "gorjetas": 0
+  }
+ ]
+}

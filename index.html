@@ -661,6 +661,26 @@ const statusHtml = (c, t) => `<span class="status ${c}">${svg(c === 'ok' ? 'okI'
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 const chave = () => localStorage.getItem(LS.k) || '';
 
+// Fonte dos dados (migração, etapa 2): a planilha continua sendo a padrão. Com ?fonte=supabase o app
+// passa a ler as tabelas do Supabase e calcula os números aqui (calculos.js), no mesmo formato da
+// planilha; ?fonte=planilha volta. Enquanto a gravação no Supabase não estiver pronta, nessa fonte
+// o app só lê (gravar daria número diferente entre as duas). Teste: testes/calculos.test.mjs e fonte.test.cjs.
+(function () { try { const f = new URLSearchParams(location.search).get('fonte'); if (f === 'supabase' || f === 'planilha') localStorage.setItem('cr_fonte', f); } catch (x) {} })();
+const fonteSupabase = () => { try { return contaOn() && localStorage.getItem('cr_fonte') === 'supabase'; } catch (x) { return false; } };
+// trava única para os 9 pontos que gravam na planilha (lançar, importar, classificar, configurar…):
+// lendo do Supabase, nenhum deles grava (só o login antigo passa). Some quando a gravação no Supabase existir.
+(function () {
+  const original = window.fetch.bind(window);
+  window.fetch = (u, o) => {
+    if (fonteSupabase() && String(u).startsWith(API) && o && o.method === 'POST' && !/"acao":"login"/.test(String(o.body || '')))
+      return Promise.reject(new Error('nesta versão de teste o app só lê do novo banco'));
+    return original(u, o);
+  };
+})();
+function carregarCalculos() {
+  if (window.CicloCalc) return Promise.resolve();
+  return new Promise((ok, erro) => { const sc = document.createElement('script'); sc.src = 'calculos.js'; sc.onload = ok; sc.onerror = () => erro(new Error('Sem conexão')); document.head.appendChild(sc); });
+}
 // ---------------- dados
 // Compra parcelada vinda da fatura (ex.: "Loja 1/10"): a planilha devolve só a última parcela
 // ("Loja 10/10", falta 1). Aqui o app refaz o parcelamento a partir da parcela já lançada:
@@ -705,6 +725,7 @@ function ajustarParcelas(d) {
 }
 async function buscar() {
   if (DEMO) { await carregarDemoJs(); return window.gerarDemo(localStorage.getItem(LS.cen) || 'ruim'); }
+  if (fonteSupabase()) { await carregarCalculos(); return window.CicloCalc.lerSupabase(await supa()); }
   const r = await fetch(API + '?k=' + encodeURIComponent(chave()) + '&t=' + Date.now());
   const j = await r.json();
   if (!j.ok) throw new Error(j.erro === 'chave' ? 'chave' : j.erro || 'Falha ao ler a planilha');

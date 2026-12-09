@@ -3,10 +3,12 @@
   "private": true,
   "description": "Testes do app Ciclo da Riqueza. Rodar de dentro desta pasta: npm install && npm test",
   "scripts": {
-    "test": "node banco.test.mjs && node parcelas.test.mjs && node senha.test.cjs",
+    "test": "node banco.test.mjs && node calculos.test.mjs && node parcelas.test.mjs && node senha.test.cjs && node fonte.test.cjs",
     "test:banco": "node banco.test.mjs",
     "test:parcelas": "node parcelas.test.mjs",
-    "test:senha": "node senha.test.cjs"
+    "test:senha": "node senha.test.cjs",
+    "test:calculos": "node calculos.test.mjs",
+    "test:fonte": "node fonte.test.cjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0",

@@ -1,0 +1,126 @@
+// Cálculos: compara, mês a mês, os totais das duas fontes com o mesmo casal fictício.
+//  - Planilha: o que as fórmulas da planilha modelo calcularam (fixtures/ficticio-planilha.json,
+//    lido de uma cópia de teste da planilha com os dados de fixtures/ficticio.json).
+//  - Supabase: os mesmos dados gravados num Postgres local com supabase/dados.sql, lidos de volta
+//    como a pessoa logada (RLS ligado) e passados por calculos.js (montarDados).
+// Falha com código 1 na primeira diferença de cada grupo (mostra o mês e o campo).
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'fs';
+import { createRequire } from 'module';
+import { fileURLToPath } from 'url';
+import path from 'path';
+import { fonteFicticia } from './fixtures/ficticio.mjs';
+
+const aqui = path.dirname(fileURLToPath(import.meta.url)), raiz = path.resolve(aqui, '..');
+const calc = createRequire(import.meta.url)(path.join(raiz, 'calculos.js'));
+const plan = JSON.parse(readFileSync(path.join(aqui, 'fixtures', 'ficticio-planilha.json'), 'utf8'));
+const HOJE = plan.hoje + 'T10:00';
+let falhas = 0;
+const ok = (cond, msg, det) => { console.log((cond ? '  ok   ' : '  FALHA ') + msg + (cond || !det ? '' : '\n         ' + det)); if (!cond) falhas++; };
+const igual = (a, b) => (a == null || a === '' ? b == null || b === '' : typeof a === 'number' ? typeof b === 'number' && Math.abs(a - b) < 0.005 : a === b);
+const brl = v => (typeof v === 'number' ? v.toFixed(2) : JSON.stringify(v));
+// compara uma lista de meses; devolve as diferenças como "mês campo: planilha x app"
+function diferencas(esperado, obtido, campos) {
+  const out = [];
+  esperado.forEach((e, i) => campos.forEach(c => { const o = obtido[i] ? obtido[i][c] : undefined; if (!igual(e[c], o)) out.push(`${e.mes} ${c}: planilha ${brl(e[c])} x app ${brl(o)}`); }));
+  return out;
+}
+const relata = (msg, difs) => ok(!difs.length, msg, difs.slice(0, 6).join('\n         '));
+
+// ---------------------------------------------------------------- fonte Supabase (Postgres local)
+const sql = f => readFileSync(path.join(raiz, 'supabase', f), 'utf8');
+const db = new PGlite();
+const UID = '00000000-0000-0000-0000-0000000000c1';
+await db.exec(`
+  create role anon; create role authenticated;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
+  grant usage on schema auth to authenticated, anon; grant execute on function auth.uid() to authenticated, anon;
+  grant usage on schema public to authenticated, anon;
+`);
+await db.exec(sql('contas.sql'));
+await db.exec(sql('dados.sql'));
+await db.exec(`insert into auth.users values ('${UID}', 'casal@ficticio'); insert into espacos(api_url, chave) values ('ficticio', 'k');
+  insert into membros values (1, '${UID}', 'titular', 'Ana');`);
+
+const F = fonteFicticia();
+const ins = async (tabela, linhas, campos) => {
+  for (const l of linhas) {
+    const cs = campos.filter(c => l[c] !== undefined);
+    await db.query(`insert into ${tabela}(espaco_id, ${cs.join(', ')}) values (1, ${cs.map((_, i) => '$' + (i + 1)).join(', ')})`, cs.map(c => (typeof l[c] === 'object' && l[c] !== null ? JSON.stringify(l[c]) : l[c])));
+  }
+};
+await ins('config', [F.config], ['pessoas', 'meta', 'mes_inicial', 'pronto', 'investido_inicial', 'aporte_min', 'aporte_max', 'cdi', 'pct_cdi', 'ir']);
+await ins('cartoes', F.cartoes, ['nome', 'titular', 'limite', 'dia_fechamento', 'dia_vencimento', 'ordem']);
+await ins('compras', F.compras, ['id', 'descricao', 'forma', 'valor_parcela', 'parcelas', 'primeira_fatura', 'categoria', 'ciclo']);
+await ins('previsao', F.previsao, ['categoria', 'mes', 'valor']);
+await ins('lancamentos', F.lancamentos, ['data', 'descricao', 'categoria', 'tipo', 'forma', 'responsavel', 'valor', 'compra_id', 'parcela_num', 'parcela_total', 'fatura', 'competencia', 'ciclo', 'origem', 'linha_planilha']);
+await ins('investimentos', F.investimentos, ['data', 'tipo', 'valor', 'onde']);
+await ins('corridas', F.corridas, ['data', 'plataforma', 'horas', 'km', 'ganhos', 'gorjetas']);
+
+// lê como a pessoa logada, em JSON (do mesmo jeito que a API do Supabase devolve: datas em texto, números em número)
+async function lerComoUsuario() {
+  await db.exec(`set role authenticated; set app.uid = '${UID}'`);
+  try {
+    const t = async nome => (await db.query(`select coalesce(json_agg(x), '[]') as j from ${nome} x`)).rows[0].j;
+    const fonte = { config: (await t('config'))[0] || {} };
+    for (const n of ['cartoes', 'compras', 'lancamentos', 'previsao', 'investimentos', 'corridas', 'categorias', 'contas_fixas', 'receitas_fixas', 'regras', 'pluggy_itens']) fonte[n] = await t(n);
+    return fonte;
+  } finally { await db.exec('reset role'); }
+}
+const doBanco = await lerComoUsuario();
+const D = calc.montarDados(doBanco, { hoje: HOJE });
+
+console.log('calculos');
+ok(doBanco.lancamentos.length === F.lancamentos.length && typeof doBanco.lancamentos[0].valor === 'number', `Supabase devolve os ${F.lancamentos.length} lançamentos com valores em número`);
+ok(JSON.stringify(D.meses) === JSON.stringify(calc.montarDados(F, { hoje: HOJE }).meses), 'mesmo resultado lendo do banco ou direto dos dados');
+ok(JSON.stringify(D.ciclo.meses.map(m => m.mes)) === JSON.stringify(plan.meses), 'os 12 meses começam no mês inicial (jun/26 a mai/27)');
+
+// competência e status de cada lançamento (Lançamentos!J e N)
+const porLinha = Object.fromEntries(D.extrato.concat(D.receitas).map(x => [x.linha, x]));
+const idPorLinha = Object.fromEntries(doBanco.lancamentos.map(l => [l.linha_planilha, l.id]));
+relata('competência de cada lançamento igual à planilha (fatura do cartão, fechamento, mês informado)',
+  plan.lancamentos.filter(e => (porLinha[idPorLinha[e.linha]] || {}).comp !== e.comp).map(e => `linha ${e.linha}: planilha ${e.comp} x app ${(porLinha[idPorLinha[e.linha]] || {}).comp}`));
+relata('status Realizado / A realizar igual à planilha (data futura, mês futuro, previsão)',
+  plan.lancamentos.filter(e => (porLinha[idPorLinha[e.linha]] || {}).status !== e.status).map(e => `linha ${e.linha}: planilha ${e.status} x app ${(porLinha[idPorLinha[e.linha]] || {}).status}`));
+
+// Painel: visão dos 12 meses
+relata('Painel: receitas, despesas, aportes e sobra de cada mês', diferencas(plan.painel, D.meses, ['rec', 'desp', 'aporte', 'sobra']));
+relata('Painel: receitas, despesas e sobra previstas de cada mês', diferencas(plan.painel, D.meses, ['recPrev', 'despPrev', 'sobraPrev']));
+
+// Ciclo: cada linha da aba, mês a mês
+const C = plan.ciclo, cm = D.ciclo.meses;
+const doCiclo = (campo, map = v => v) => plan.meses.map((m, i) => ({ mes: m, [campo]: map(C[campo][i]) }));
+const linhas = [['receita', 'receita (lançada + a receber, senão prevista, + Uber/99)'], ['receitaPrevista', 'receita prevista'], ['base', 'base da receita'],
+  ['padrao', 'padrão de vida'], ['resultado', 'resultado'], ['investimento', 'investimento (lançado + aba Investimentos)'], ['alavancagem', 'alavancagem'],
+  ['euMereco', 'eu mereço'], ['aClassificar', 'a classificar'], ['saldoLivre', 'saldo livre']];
+linhas.forEach(([c, nome]) => relata('Ciclo: ' + nome, diferencas(doCiclo(c), cm, [c])));
+relata('Ciclo: receita Uber/99', diferencas(doCiclo('uber').slice(0, 7), cm, ['uber']));
+relata('Ciclo: % da receita (custo, resultado, investido, eu mereço, a classificar, livre)',
+  ['pCusto', 'pResultado', 'pInvestido', 'pEuMereco', 'pClassificar', 'pLivre'].flatMap(c => diferencas(doCiclo(c), cm, [c])));
+relata('Ciclo: bateu a meta, sequência e custo de vida vs mês anterior', ['bateu', 'sequencia', 'deltaCusto'].flatMap(c => diferencas(doCiclo(c), cm, [c])));
+relata('Ciclo: alerta "Eu mereço acima do investimento"', diferencas(doCiclo('alerta', v => (v === 'OK' ? '' : v)), cm, ['alerta']));
+relata('Ciclo: a receber, a pagar, parcelas previstas e total comprometido', ['aReceber', 'aPagar', 'parcelas', 'comprometido'].flatMap(c => diferencas(doCiclo(c), cm, [c])));
+const ac = D.ciclo.acumulado, acPlan = Object.fromEntries(['receita', 'padrao', 'resultado', 'investimento', 'alavancagem', 'euMereco', 'aClassificar', 'saldoLivre', 'pCusto', 'pInvestido', 'pLivre'].map(c => [c, C[c][12]]));
+relata('Ciclo: acumulado do ano', Object.keys(acPlan).filter(c => !igual(acPlan[c], ac[c])).map(c => `${c}: planilha ${brl(acPlan[c])} x app ${brl(ac[c])}`));
+
+// Cartões: fatura mês a mês
+relata('Cartões: lançado, parcelas previstas e fatura de cada cartão', diferencas(plan.cartoes, D.cartoes.meses, ['interLanc', 'interPrev', 'inter', 'nuLanc', 'nuPrev', 'nubank', 'total']));
+
+// despesa realizada por categoria (Painel, "Despesas por categoria no mês")
+const catsG = Object.keys(plan.gastos[0]).filter(c => c !== 'mes');   // categoria sem despesa no mês = 0
+const gastosApp = plan.meses.map(m => Object.assign({ mes: m }, Object.fromEntries(catsG.map(c => [c, (D.gastos[m] || {})[c] || 0]))));
+relata('Despesa por categoria em cada mês', diferencas(plan.gastos, gastosApp, catsG));
+
+// investimentos
+ok(igual(plan.investimentos.investidoHoje, D.invest.investidoHoje) && igual(plan.investimentos.aportadoLiquido, D.invest.aportadoLiquido),
+  'Investimentos: aportado líquido e investido hoje', `planilha ${plan.investimentos.investidoHoje} x app ${D.invest.investidoHoje}`);
+
+// o que a planilha não calcula, mas as telas precisam
+ok(D.parcelas.length === 2 && D.parcelas.find(p => p.desc === 'Celular').restantes === 5 && D.livresEm === '2027-06', 'parcelas a realizar saem da compra (Celular: faltam 5) e "livres em" jun/27');
+ok(D.fila.total === 1 && D.fila.itens[0].desc === 'PIX ENVIADO J SILVA', 'fila de classificação com o lançamento sem ciclo');
+ok(D._parcOk === true, 'o remendo ajustarParcelas() não roda sobre os dados do Supabase');
+
+if (falhas) { console.log(`calculos: ${falhas} falha(s)`); process.exit(1); }
+console.log('calculos: tudo certo');
