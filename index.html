@@ -659,12 +659,53 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 const chave = () => localStorage.getItem(LS.k) || '';
 
 // ---------------- dados
+// Compra parcelada vinda da fatura (ex.: "Loja 1/10"): a planilha devolve só a última parcela
+// ("Loja 10/10", falta 1). Aqui o app refaz o parcelamento a partir da parcela já lançada:
+// quantas faltam, a primeira e a última fatura, e acrescenta nos meses seguintes as parcelas
+// que a previsão da planilha deixou de fora. Roda uma vez por leitura (marca _parcOk).
+function ajustarParcelas(d) {
+  if (!d || d._parcOk || !Array.isArray(d.parcelas)) return d;
+  const mais = (k, n) => { const [a, m] = k.split('-').map(Number), dt = new Date(a, m - 1 + n, 1); return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); };
+  const base = s => String(s || '').replace(/\(\s*\d{1,2}\s*\/\s*\d{1,2}\s*\)|(?:parcela\s*)?\b\d{1,2}\s*\/\s*\d{1,2}\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const chv = s => base(s).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 12);
+  const mesmo = (a, b) => chv(a.desc) === chv(b.desc) && (a.forma || a.cartao) === (b.forma || b.cartao) && Math.abs(a.valor - b.valor) <= 0.05;
+  const lanc = [...(d.recentes || []), ...(d.receitas || [])].filter(x => x.tipo !== 'Receita' && /^\d{1,2}\/\d{1,2}$/.test(String(x.parcela || '')) && (x.fatura || x.comp));
+  const grupos = [];
+  lanc.forEach(x => { const g = grupos.find(g2 => mesmo(g2.ref, x)); if (g) g.itens.push(x); else grupos.push({ ref: x, itens: [x] }); });
+  grupos.forEach(g => {
+    // a parcela lançada de número mais alto define o calendário da compra inteira
+    const ult = g.itens.reduce((a, x) => (+x.parcela.split('/')[0] > +a.parcela.split('/')[0] ? x : a));
+    const [k, n] = ult.parcela.split('/').map(Number); if (!(n > 1 && k >= 1 && k <= n)) return;
+    const mk = ult.fatura || ult.comp, ini = mais(mk, 1 - k);
+    const agenda = Array.from({ length: n }, (_, i) => mais(ini, i)), futuros = agenda.filter(m => m > d.mesAtual);
+    const doServ = d.parcelas.filter(p => mesmo(Object.assign({ forma: p.cartao }, p), ult));
+    const cobertos = new Set(); doServ.forEach(p => { if (p.primeira && p.ultima) for (let m = p.primeira; m <= p.ultima; m = mais(m, 1)) cobertos.add(m); });
+    if (doServ.reduce((a, p) => a + (p.restantes || 0), 0) === futuros.length && (!futuros.length || doServ.some(p => p.primeira === futuros[0]))) return;   // a planilha já acertou
+    const lancados = new Set(g.itens.map(x => x.fatura || x.comp));
+    // previsão dos meses: soma a parcela onde ela não estava nem como lançamento nem na planilha
+    futuros.filter(m => !cobertos.has(m) && !lancados.has(m)).forEach(m => {
+      const M = (d.meses || []).find(z => z.mes === m); if (!M) return;
+      ['desp', 'despPrev'].forEach(c => { if (typeof M[c] === 'number') M[c] = Math.round((M[c] + ult.valor) * 100) / 100; });
+      ['sobra', 'sobraPrev'].forEach(c => { if (typeof M[c] === 'number') M[c] = Math.round((M[c] - ult.valor) * 100) / 100; });
+      if (typeof M.parcelas === 'number') M.parcelas = Math.round((M.parcelas + ult.valor) * 100) / 100;
+    });
+    const novo = futuros.length ? { desc: base(ult.desc) || ult.desc, cartao: ult.forma, valor: ult.valor, restantes: futuros.length, primeira: futuros[0], ultima: futuros[futuros.length - 1], total: n } : null;
+    const i0 = doServ.length ? d.parcelas.indexOf(doServ[0]) : -1;
+    d.parcelas = d.parcelas.filter(p => !doServ.includes(p));
+    if (novo) d.parcelas.splice(i0 >= 0 ? Math.min(i0, d.parcelas.length) : d.parcelas.length, 0, novo);
+  });
+  // "livres em" é o primeiro mês sem parcela: só avança se alguma compra refeita terminar depois
+  const fim = d.parcelas.reduce((a, p) => (p.ultima && p.ultima > a ? p.ultima : a), '');
+  if (fim && (!d.livresEm || mais(fim, 1) > d.livresEm)) d.livresEm = mais(fim, 1);
+  d._parcOk = true;
+  return d;
+}
 async function buscar() {
   if (DEMO) { await carregarDemoJs(); return window.gerarDemo(localStorage.getItem(LS.cen) || 'ruim'); }
   const r = await fetch(API + '?k=' + encodeURIComponent(chave()) + '&t=' + Date.now());
   const j = await r.json();
   if (!j.ok) throw new Error(j.erro === 'chave' ? 'chave' : j.erro || 'Falha ao ler a planilha');
-  return j.dados;
+  return ajustarParcelas(j.dados);
 }
 async function carregar(manual, silencioso) {
   const m = $('main'); if (m && !silencioso) m.classList.add('carregando');
@@ -2749,7 +2790,7 @@ function abrirParcela(i) {
   const meses = [];
   if (x.primeira) { const [a, mm] = x.primeira.split('-').map(Number); for (let j = 0; j < x.restantes; j++) { const dt = new Date(a, mm - 1 + j, 1); meses.push(dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0')); } }
   $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Parcelamento</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
-    <div class="det-topo"><span class="sub">${esc(x.cartao)}</span><div class="dsc" style="font-size:18px;font-weight:700;margin:4px 0">${esc(x.desc)}</div><div class="num grande-ext">${brl(x.valor)} <small class="sub">por mês</small></div></div>
+    <div class="det-topo"><span class="sub">${esc(x.cartao)}${x.total ? ` · em ${x.total}x` : ''}</span><div class="dsc" style="font-size:18px;font-weight:700;margin:4px 0">${esc(x.desc)}</div><div class="num grande-ext">${brl(x.valor)} <small class="sub">por mês</small></div></div>
     <div class="det-info"><div><span>Faltam</span><b>${x.restantes} parcela${x.restantes === 1 ? '' : 's'}</b></div><div><span>Ainda a pagar</span><b>${brl(x.valor * x.restantes)}</b></div>
       <div><span>Última fatura</span><b>${x.ultima ? nomeMes(x.ultima, true) + '/' + x.ultima.slice(0, 4) : '—'}</b></div></div>
     ${meses.length ? `<div class="bloco-t"><h2>Próximas faturas</h2></div><div class="cartao" style="margin-top:10px"><ul class="lista">${meses.map(mm => `<li><span class="t">${nomeMes(mm, true)}/${mm.slice(0, 4)}</span><span class="v">${brl(x.valor)}</span></li>`).join('')}</ul></div>` : ''}
@@ -2774,7 +2815,7 @@ addEventListener('scroll', () => { const t = document.querySelector('.topo'); if
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     return;
   }
-  try { est.d = JSON.parse(localStorage.getItem(LS.dados) || 'null'); } catch (x) { est.d = null; }
+  try { est.d = ajustarParcelas(JSON.parse(localStorage.getItem(LS.dados) || 'null')); } catch (x) { est.d = null; }
   if (!chave()) { login(); return; }
   if (est.d && !(est.d.config && (!est.d.config.pronto || !localStorage.getItem(LS.nome)))) { est.per = est.d.mesAtual; est.mesVisto = est.d.mesAtual; montar(); render(); }
   carregar();
