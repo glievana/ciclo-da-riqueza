@@ -27,7 +27,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--carvao);color:var(--marfim);font:16px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-body{min-height:100dvh;overscroll-behavior-y:none}
+body{min-height:100dvh;overscroll-behavior-y:none;overflow-anchor:none}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--ouro);outline-offset:2px}
@@ -824,7 +824,7 @@ function irPara(t) { est.tela = t; if (t === 'cartoes' && est.per === 'ano') est
 function render() {
   const d = est.d; if (!d) return; if (!$('#main')) montar();
   const sg = saudeGeral();
-  $('#ola').innerHTML = `<i class="pt ${sg.cls}"></i>${esc('Olá, ' + (localStorage.getItem(LS.nome) || '') + (DEMO ? ' · demonstração' : ' · atualizado às ' + d.geradoEm.slice(11, 16)))}`;
+  $('#ola').innerHTML = `<i class="pt ${sg.cls}"></i>${esc((localStorage.getItem(LS.nome) ? 'Olá, ' + localStorage.getItem(LS.nome) : 'Olá') + (DEMO ? ' · demonstração' : ' · atualizado às ' + d.geradoEm.slice(11, 16)))}`;
   $('#ola').setAttribute('aria-label', 'Saúde dos dados: ' + sg.t);
   $('#olho').innerHTML = (est.soPct ? svg('olhoX') : svg('olho')) + (est.soPct ? 'Só %' : 'R$');
   $('#olho').setAttribute('aria-pressed', est.soPct);
@@ -2764,7 +2764,8 @@ document.addEventListener('click', e => {
   const p = e.target.closest('[data-parc]'); if (p) abrirParcela(+p.dataset.parc);
 });
 
-addEventListener('scroll', () => { const t = document.querySelector('.topo'); if (t) t.classList.toggle('compacto', scrollY > 60); }, { passive: true });
+// cabeçalho compacto com folga (entra em 90, sai em 20): sem isso, a mudança de altura mexia a rolagem e a tela tremia no iPhone
+addEventListener('scroll', () => { const t = document.querySelector('.topo'); if (!t) return; const c = t.classList.contains('compacto'); if (!c && scrollY > 90) t.classList.add('compacto'); else if (c && scrollY < 20) t.classList.remove('compacto'); }, { passive: true });
 (function iniciar() {
   if (DEMO) {
     const cen = new URLSearchParams(location.search).get('demo');
