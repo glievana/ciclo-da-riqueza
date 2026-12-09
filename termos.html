@@ -13,7 +13,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0;display:b
 a.voltar{display:inline-block;margin-top:30px;color:var(--ouro)}
 </style></head><body><main>
 <div class="topo"><img src="icon-192.png" alt=""><b>Ciclo da Riqueza</b></div>
-<div class="versao">Versão 1.0, de 07/12/2026. LM SOLUÇÕES TECNOLÓGICAS LTDA · CNPJ 70.395.794/0001-15 · contato@ciclodariqueza.app.br</div>
+<div class="versao">Versão 1.0, de 07/12/2026, com o Aviso de Privacidade atualizado em 09/12/2026 (onde ficam os dados financeiros e conexão com o banco). LM SOLUÇÕES TECNOLÓGICAS LTDA · CNPJ 70.395.794/0001-15 · contato@ciclodariqueza.app.br</div>
 <nav><a href="#termo-individual">Termo do Piloto</a><a href="#termo-parceiro">Uso em casal</a><a href="#aviso-privacidade">Privacidade</a></nav>
 <h2 id="termo-individual">Termo de Participação no Programa Piloto</h2>
 
@@ -77,6 +77,11 @@ a.voltar{display:inline-block;margin-top:30px;color:var(--ouro)}
 <td>você (OFX e CSV são lidos no seu aparelho; o PDF é lido pela IA; só as linhas marcadas são gravadas)</td>
 </tr>
 <tr>
+<td>Do banco, se você conectar</td>
+<td>transações, saldos e faturas das contas e cartões que você autorizar no Open Finance</td>
+<td>a Pluggy, com a sua autorização no app do banco</td>
+</tr>
+<tr>
 <td>Usados pela IA, só quando você aciona</td>
 <td>foto de nota fiscal, texto ou fala sobre um gasto, extrato ou fatura em PDF que você escolher importar, perguntas sobre os seus números e um resumo dos seus números</td>
 <td>você</td>
@@ -136,15 +141,15 @@ a.voltar{display:inline-block;margin-top:30px;color:var(--ouro)}
 <p>Não vendemos seus dados, não os usamos para publicidade e não os usamos para oferecer crédito ou investimentos.</p>
 <p><strong>4. Com quem compartilhamos.</strong> Só com empresas que prestam serviço para o app funcionar (operadoras), que tratam os dados conforme as nossas instruções:</p>
 <ul>
-<li><strong>Supabase:</strong> login, aceites dos termos e vínculo entre as contas, em servidores na região de São Paulo; depois do piloto, também os dados financeiros;</li>
-<li><strong>Google:</strong> durante o piloto, guarda os seus dados financeiros em uma planilha exclusiva na conta Google da LM, que só o app acessa; e faz o login com conta Google, se você escolher essa opção;</li>
+<li><strong>Supabase:</strong> banco de dados do app, em servidores na região de São Paulo (Brasil). Guarda o login, os aceites dos termos, o vínculo entre as contas e, a partir de dezembro de 2026, os seus dados financeiros (lançamentos, cartões, previsão e investimentos). Também envia os e-mails da conta (confirmação, troca de senha e convite);</li>
+<li><strong>Google:</strong> até a mudança para o Supabase terminar, os seus dados financeiros também ficam em uma planilha exclusiva na conta Google da LM, que só o app acessa. Depois da mudança, essa planilha fica guardada como cópia de segurança por até 30 dias e então é apagada. O Google também faz o login com conta Google, se você escolher essa opção;</li>
 <li><strong>Vercel:</strong> hospedagem do app, com servidores nos Estados Unidos e em outros países;</li>
 <li><strong>Anthropic:</strong> funções de IA, nos Estados Unidos, apenas quando você as aciona. Pelos termos comerciais da Anthropic, os dados enviados pela API não são usados para treinar modelos;</li>
-<li><strong>Google</strong> também envia os e-mails do app (confirmação de conta, convite e avisos);</li>
+<li><strong>Pluggy:</strong> só se você conectar o seu banco pelo Open Finance. A Pluggy lê as transações e os saldos das contas e cartões que você autorizar, para o app lançar sozinho. Você pode cancelar a autorização a qualquer momento no app do banco ou no Meu Pluggy;</li>
 <li><strong>o parceiro que você convidou</strong>, que vê a conta compartilhada.</li>
 </ul>
 <p>Também podemos compartilhar dados quando a lei ou uma ordem judicial exigir.</p>
-<p><strong>5. Transferência para outros países.</strong> Google, Vercel e Anthropic podem processar dados fora do Brasil. Essas transferências seguem o art. 33 da LGPD, com cláusulas contratuais de proteção de dados desses fornecedores e, no caso da IA, com o seu consentimento a cada uso.</p>
+<p><strong>5. Transferência para outros países.</strong> Os dados financeiros ficam no Brasil (Supabase, região de São Paulo). Google, Vercel e Anthropic podem processar dados fora do Brasil. Essas transferências seguem o art. 33 da LGPD, com cláusulas contratuais de proteção de dados desses fornecedores e, no caso da IA, com o seu consentimento a cada uso.</p>
 <p><strong>6. Por quanto tempo guardamos.</strong></p>
 <ul>
 <li>Enquanto sua conta estiver ativa.</li>
