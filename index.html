@@ -356,6 +356,7 @@ button,.per,.aba,.chips button,.metas button{touch-action:manipulation}
 .veredito-mes.vm-risco{border-color:rgba(242,201,76,.45)}.veredito-mes.vm-ok{border-color:rgba(79,179,122,.45)}
 .vm-txt{margin:6px 0 0;font-size:14.5px}.vm-rot{margin:14px 0 2px;font-size:12px;letter-spacing:.06em;color:var(--ouro);font-weight:700;text-transform:uppercase}
 .tag-ia{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--carvao);background:var(--ouro);border-radius:5px;padding:1px 5px;vertical-align:1px}.ia-st{display:flex;gap:6px;align-items:center;margin-top:6px}.ia-st svg{width:16px;height:16px}.ia-st.ok{color:var(--verde,#4fb37a)}.ia-org{display:flex;gap:8px;align-items:center;justify-content:center;width:100%}.ia-org svg{width:18px;height:18px}.btn.excluir{width:100%;margin-top:10px;color:#e8877a}.btn.excluir.perigo{background:#5a2420;color:#fff}
+.fat-incerta select{border-color:#e0a84a;box-shadow:0 0 0 2px rgba(224,168,74,.25)}.fat-lanc{margin:-4px 0 10px}.fat-lanc b{color:var(--ouro)}.link-btn{background:none;border:0;color:var(--ouro);text-decoration:underline;padding:0;font:inherit;cursor:pointer}
 .vm-tit{font-size:20px;font-weight:800;margin-top:4px}.vm-btns{display:flex;flex-direction:column;gap:8px;margin-top:12px}.vm-btns .btn,.vm-btns .btn2{width:100%}
 .acao{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--linha);padding:11px 0;color:inherit;font:inherit;cursor:pointer}
 .acao:first-of-type{border-top:0}.acao i{flex:none;width:24px;height:24px;border-radius:50%;background:var(--grafite2);border:1px solid var(--linha);font-style:normal;font-size:12.5px;display:flex;align-items:center;justify-content:center;color:var(--ouro);font-weight:700}
@@ -1337,6 +1338,7 @@ function abrirLanc() {
     ${respOps().length > 1 ? `<div class="campo"><label>Quem</label>${seg('resp', respOps(), novo.resp)}</div>` : ''}
     <div class="campo"><label for="lf">Como foi pago</label><select id="lf">${formas.map(f => `<option ${f === novo.forma ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
     <div class="campo" id="lpc" ${/^Cartão/.test(novo.forma || formas[0]) && novo.tipo === 'Despesa' ? '' : 'hidden'}><label for="lp">Parcelas</label><select id="lp">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => `<option value="${n}">${n === 1 ? 'À vista' : n + 'x'}</option>`).join('')}</select></div>
+    <p class="nota fat-lanc" id="lfat" hidden></p>
     <div class="campo"><label for="lt">Data</label><input id="lt" type="date" value="${d.geradoEm.slice(0, 10)}" required></div>
     </details>
     <p class="nota">${piloto() && !cfgApp().pluggy ? 'Lance aqui tudo: cartão, Pix, boleto, dinheiro e receitas. Compra parcelada no cartão entra uma parcela em cada fatura. Data futura entra como A realizar.' : 'Cartões e a conta da Adna entram sozinhos pela Pluggy. Lance aqui o que vier da conta do Gabriel, dinheiro e receitas. Data futura entra como A realizar.'}</p>
@@ -1358,7 +1360,8 @@ function abrirLanc() {
   $('#ld').oninput = () => { clearTimeout(abrirLanc.t); abrirLanc.t = setTimeout(sugerirLanc, 220); };
   $('#lsug').onclick = e => { if (e.target.closest('[data-abre]')) { $('#lmais').open = true; novo.mais = true; $('#lmais').scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
   $('#lv').oninput = e => { const n = e.target.value.replace(/\D/g, ''); e.target.value = n ? 'R$ ' + (+n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''; };
-  $('#lf').onchange = () => { $('#lpc').hidden = !(/^Cartão/.test($('#lf').value) && novo.tipo === 'Despesa'); $('#lsug').innerHTML = resumoLanc(); };
+  $('#lf').onchange = () => { $('#lpc').hidden = !(/^Cartão/.test($('#lf').value) && novo.tipo === 'Despesa'); $('#lsug').innerHTML = resumoLanc(); atualizarFaturaLanc(); };
+  $('#fn').addEventListener('input', atualizarFaturaLanc); $('#fn').addEventListener('change', atualizarFaturaLanc); atualizarFaturaLanc();
   $('#lc').onclick = fecharLanc; $('#fx').onclick = fecharLanc; $('#fn').onsubmit = salvarLanc;
   arrastarParaFechar($('#ftopo'));
   mostrarFolha('Novo lançamento');
@@ -1399,7 +1402,7 @@ function sugerirLanc() {
   const melhor = Object.entries(cont).sort((a, b) => b[1] - a[1])[0]; if (!melhor) return;
   const [cat, ciclo, forma] = melhor[0].split('|');
   novo.cat = cat; if (novo.tipo === 'Despesa') novo.ciclo = ciclo; novo.sugN = melhor[1];
-  const lf = $('#lf'); if (lf && [...lf.options].some(o => o.value === forma)) { lf.value = forma; novo.forma = forma; $('#lpc').hidden = !(/^Cartão/.test(forma) && novo.tipo === 'Despesa'); }
+  const lf = $('#lf'); if (lf && [...lf.options].some(o => o.value === forma)) { lf.value = forma; novo.forma = forma; $('#lpc').hidden = !(/^Cartão/.test(forma) && novo.tipo === 'Despesa'); atualizarFaturaLanc(); }
   $('#folha').querySelectorAll('[data-g="cat"],[data-g="ciclo"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === novo[b.dataset.g]));
   $('#lsug').innerHTML = resumoLanc();
 }
@@ -1422,7 +1425,7 @@ async function lancarComIA(corpo, aguardando) {
     const lf = $('#lf'); if (lf && [...lf.options].some(o => o.value === l.forma)) { lf.value = l.forma; novo.forma = l.forma; }
     $('#lpc').hidden = !(/^Cartão/.test(lf.value) && novo.tipo === 'Despesa');
     const np = Math.max(1, Math.min(12, +l.parcelas || 1)); if (!$('#lpc').hidden) $('#lp').value = String(np);
-    Object.assign(novo, { ia: true, manual: true, sugN: 0, iaDuvida: l.duvida || '', iaParc: $('#lpc').hidden ? 1 : np });
+    Object.assign(novo, { ia: true, manual: true, sugN: 0, iaDuvida: l.duvida || '', iaParc: $('#lpc').hidden ? 1 : np }); atualizarFaturaLanc();
     $('#folha').querySelectorAll('[data-g="cat"],[data-g="ciclo"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === novo[b.dataset.g]));
     $('#lsug').innerHTML = resumoLanc(); iaStatus('');
     toast('Confira e toque em Lançar');
@@ -1694,7 +1697,7 @@ function faturaSugerida(linhas) {   // mês em que esta fatura vence: do PDF, se
   if (imp.vencPdf) return imp.vencPdf;
   const datas = (linhas || []).map(x => x.data).filter(Boolean).sort(), ult = datas[datas.length - 1]; if (!ult) return (est.d && est.d.mesAtual) || '';
   const fv = fechVencDe(imp.forma), dia = +ult.slice(8, 10), mes = ult.slice(0, 7);
-  if (fv.fech > 0 && fv.venc > 0) return mesMais(mes, (dia > fv.fech ? 1 : 0) + (fv.venc <= fv.fech ? 1 : 0));
+  if (fv.fech > 0 && fv.venc > 0) return mesMais(mes, (dia >= fv.fech ? 1 : 0) + (fv.venc <= fv.fech ? 1 : 0));   // mesma regra da planilha: comprou no dia do fechamento, vai para a próxima
   return mesMais(mes, 1);
 }
 // formas da importação: contas e só os cartões cadastrados (sem "Cartão 2" de modelo)
@@ -1708,7 +1711,7 @@ function abrirImportar() {
     <label class="btn2" style="margin-top:12px"><input type="file" id="iarq" accept=".ofx,.csv,.txt,.qfx,text/csv${iaOn() ? ',.pdf,application/pdf' : ''}" hidden>${svg('fila', 1.8)}Escolher arquivo</label>
     <div id="iprev"></div>`;
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
-  $('#iforma').onchange = e => { if (e.target.value === '__novo') { e.target.value = imp.forma; cadastrarCartaoImport(); return; } imp.forma = e.target.value; imp.fatura = ''; if (imp.bruto) montarImport(imp.bruto); };
+  $('#iforma').onchange = e => { if (e.target.value === '__novo') { e.target.value = imp.forma; cadastrarCartaoImport(); return; } imp.forma = e.target.value; imp.fatura = ''; imp.fatConf = false; if (imp.bruto) montarImport(imp.bruto); };
   $('#iarq').onchange = async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     if (f.size > 3e6) { $('#iprev').innerHTML = '<p class="erro">Arquivo grande demais (máximo 3 MB).</p>'; return; }
@@ -1716,7 +1719,7 @@ function abrirImportar() {
     if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { lerPDF(buf, f.name); return; }
     let t = new TextDecoder('utf-8').decode(buf);
     if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);   // bancos antigos exportam em ANSI
-    imp.arq = f.name; imp.vencPdf = ''; imp.fatura = '';
+    imp.arq = f.name; imp.vencPdf = ''; imp.fatura = ''; imp.fatConf = false;
     try { imp.bruto = /<OFX>|OFXHEADER|<STMTTRN>/i.test(t) ? lerOFX(t) : lerCSV(t); }
     catch (x) { imp.bruto = null; $('#iprev').innerHTML = `<p class="erro">${esc(x.message)}</p>`; return; }
     montarImport(imp.bruto);
@@ -1745,7 +1748,7 @@ async function lerPDF(buf, nome) {   // extrato ou fatura em PDF: a IA lê e dev
     }
     if (j.tipo === 'fatura_cartao' && (doBanco || !/^Cartão/i.test(imp.forma))) troca(doBanco || fsx.find(x => /^Cartão/i.test(x)));
     if (j.tipo === 'extrato_conta' && /^Cartão/i.test(imp.forma)) troca(fsx.find(x => !/^Cartão/i.test(x)));
-    imp.arq = nome; imp.vencPdf = /^\d{4}-\d{2}/.test(j.vencimento || '') ? j.vencimento.slice(0, 7) : ''; imp.fatura = ''; imp.bruto = { linhas: j.linhas, positivoEhGasto: false };
+    imp.arq = nome; imp.vencPdf = /^\d{4}-\d{2}/.test(j.vencimento || '') ? j.vencimento.slice(0, 7) : ''; imp.fatura = ''; imp.fatConf = false; imp.bruto = { linhas: j.linhas, positivoEhGasto: false };
     montarImport(imp.bruto);
     if (j.cortado) box.insertAdjacentHTML('afterbegin', '<p class="erro">O PDF é longo e só parte das movimentações foi lida. Divida o período ou use OFX.</p>');
     box.insertAdjacentHTML('afterbegin', '<p class="nota">Lido pela IA a partir do PDF. Confira datas e valores antes de importar.</p>');
@@ -1824,7 +1827,7 @@ async function iaClassificar(lista) {
   return res;
 }
 async function organizarImportIA() {
-  const alvo = imp.itens.filter(x => !x.fora && !x.sug && x.tipo === 'Despesa');
+  const alvo = imp.itens.filter(x => !x.fora && !x.sug && x.tipo !== 'Receita');
   if (!iaOn() || !alvo.length) return;
   const lote = imp.itens; imp.iaRodando = true; desenharImport();
   try {
@@ -1835,6 +1838,21 @@ async function organizarImportIA() {
   } catch (e) { imp.iaErro = e.message || 'a IA não respondeu'; }
   finally { imp.iaRodando = false; if (imp.itens === lote) desenharImport(); }
 }
+// Lançamento à mão no cartão: mostra em qual fatura a compra vai cair (mesma regra da planilha)
+function faturaDaCompra(forma, data) {
+  const fv = fechVencDe(forma); if (!(fv.fech > 0 && fv.venc > 0) || !/^\d{4}-\d{2}-\d{2}/.test(data || '')) return '';
+  return mesMais(data.slice(0, 7), (+data.slice(8, 10) >= fv.fech ? 1 : 0) + (fv.venc <= fv.fech ? 1 : 0));
+}
+function atualizarFaturaLanc() {
+  const el = $('#lfat'), lf = $('#lf'); if (!el || !lf) return;
+  const forma = lf.value, data = ($('#lt') && $('#lt').value) || '';
+  if (!/^Cartão/.test(forma) || novo.tipo !== 'Despesa') { el.hidden = true; return; }
+  const k = faturaDaCompra(forma, data), np = Math.max(1, +(($('#lp') && !$('#lpc').hidden && $('#lp').value) || 1));
+  el.hidden = false;
+  const nm = x => nomeMes(x, true) + (x.slice(0, 4) !== (est.d.mesAtual || '').slice(0, 4) ? ' de ' + x.slice(0, 4) : '');
+  el.innerHTML = k ? `Cai na fatura de <b>${nm(k)}</b>${np > 1 ? ` (1ª parcela; a última em ${nm(mesMais(k, np - 1))})` : ''}.`
+    : `<span class="risco">Este cartão está sem dia de fechamento e vencimento: a compra vai contar no mês da compra, não no da fatura.</span> ${piloto() ? '<button type="button" class="link-btn" data-acao="cfg-cartoes">Cadastrar agora</button>' : ''}`;
+}
 function montarImport(b) {
   const cartao = /^Cartão/i.test(imp.forma), pos = b.linhas.filter(x => x.v > 0).length;
   const positivoEhGasto = b.positivoEhGasto != null ? b.positivoEhGasto : cartao && pos > b.linhas.length / 2;
@@ -1842,15 +1860,14 @@ function montarImport(b) {
   if (cartao && !imp.fatura) imp.fatura = faturaSugerida(b.linhas); if (!cartao) imp.fatura = '';
   const dia = s2 => Date.UTC(+s2.slice(0, 4), +s2.slice(5, 7) - 1, +s2.slice(8, 10)) / 864e5, vistos = new Set(), prevRec = (est.d.receitas || []).filter(r => r.prev);
   imp.itens = b.linhas.slice(0, 400).map((x, i) => {
-    const gasto = positivoEhGasto ? x.v > 0 : x.v < 0, tipo = gasto ? 'Despesa' : 'Receita', valor = Math.round(Math.abs(x.v) * 100) / 100;
+    const gasto = positivoEhGasto ? x.v > 0 : x.v < 0, pagFat = !gasto && /pagamento|pagto|pgto|pag\.? fat|fatura paga/i.test(x.desc), tipo = gasto ? 'Despesa' : cartao && !pagFat ? 'Estorno' : 'Receita', valor = Math.round(Math.abs(x.v) * 100) / 100;
     const pc = (x.desc.match(/(?:parcela\s*)?(\d{1,2})\s*\/\s*(\d{1,2})\b/i) || []), parcela = pc[1] && +pc[2] > 1 && +pc[1] <= +pc[2] ? pc[1] + '/' + pc[2] : '';
     const s = sugerirPorHistorico(x.desc, tipo); let fora = '';
     const dup = exist.find(y => y.tipo === tipo && Math.abs(y.valor - valor) < 0.005 && (Math.abs(dia(y.data) - dia(x.data)) <= 3 || (parcela && y.parcela === parcela)));
     const chave = x.data + '|' + valor + '|' + x.desc, idRep = x.id && vistos.has('id:' + x.id), igual = vistos.has(chave);
     if (idRep) fora = 'repetido no arquivo'; vistos.add(chave); if (x.id) vistos.add('id:' + x.id);
     if (!fora && dup) fora = 'já lançado em ' + dataBr(dup.data) + (dup.origem === 'banco' ? ' (veio do banco)' : '');
-    else if (!fora && /pagamento.*fatura|pagto.*fatura|pgto.*fatura|pagamento recebido|fatura paga/i.test(x.desc)) fora = 'pagamento de fatura: as compras já entram pelo cartão';
-    else if (!fora && tipo === 'Receita' && cartao) fora = 'estorno ou crédito no cartão';
+    else if (!fora && (/pagamento.*fatura|pagto.*fatura|pgto.*fatura|pagamento recebido|fatura paga/i.test(x.desc) || (cartao && pagFat))) fora = 'pagamento de fatura: as compras já entram pelo cartão';
     else if (!fora && tipo === 'Receita' && prevRec.some(r => r.comp === x.data.slice(0, 7) && Math.abs(r.valor - valor) <= Math.max(50, r.valor * 0.15))) fora = 'parece a receita prevista: confirme pelo botão Recebi na aba Mês';
     else if (!fora && (cartao ? imp.fatura : x.data.slice(0, 7)) < ini) fora = cartao ? 'fatura anterior ao início do seu ciclo (' + nomeMes(ini) + ')' : 'mês anterior ao início do seu ciclo (' + nomeMes(ini) + ')';
     const rcat = tipo === 'Receita' ? ((est.d.listas.receita || []).includes(s.cat) ? s.cat : (est.d.listas.receita || []).find(c => /outras/i.test(c)) || s.cat) : s.cat;
@@ -1860,21 +1877,24 @@ function montarImport(b) {
   desenharImport(); organizarImportIA();
 }
 function desenharImport() {
-  const it = imp.itens, mc = it.filter(x => x.marcado), tot = mc.reduce((s2, x) => s2 + (x.tipo === 'Despesa' ? x.valor : 0), 0), semCiclo = mc.filter(x => x.ciclo === 'A classificar').length;
+  const fvI = fechVencDe(imp.forma), incerta = !!imp.fatura && !imp.vencPdf && !(fvI.fech > 0 && fvI.venc > 0) && !imp.fatConf;
+  const it = imp.itens, mc = it.filter(x => x.marcado), tot = mc.reduce((s2, x) => s2 + (x.tipo === 'Despesa' ? x.valor : x.tipo === 'Estorno' ? -x.valor : 0), 0), semCiclo = mc.filter(x => x.ciclo === 'A classificar').length;
   const ign = it.length - mc.length;
   $('#iprev').innerHTML = `<div class="cartao imp-res"><b>${esc(imp.arq)}</b><span>${it.length} linha${it.length === 1 ? '' : 's'} · ${mc.length} para lançar (${brl(tot)})${ign ? ' · ' + ign + ' fora' : ''}</span>
       ${imp.iaRodando ? `<small class="ia-st">${svg('relogio', 1.8)} A IA está organizando categoria e ciclo…</small>` : imp.iaFeito ? `<small class="ia-st ok">✓ A IA organizou ${imp.iaFeito} ${imp.iaFeito === 1 ? 'item' : 'itens'}. Confira e importe.</small>` : imp.iaErro ? `<small class="ia-st">A IA não respondeu (${esc(imp.iaErro)}). Dá para importar assim e organizar depois.</small>` : ''}
       ${semCiclo ? `<small>${semCiclo} sem ciclo certo ${semCiclo === 1 ? 'vai' : 'vão'} para a fila de classificação.</small>` : ''}</div>
-    ${imp.fatura ? `<div class="campo"><label for="ifat">Fatura que vence em</label><select id="ifat">${Array.from({ length: 8 }, (_, i) => mesMais(imp.fatura, i - 4)).map(k => `<option value="${k}" ${k === imp.fatura ? 'selected' : ''}>${nomeMes(k, true)} de ${k.slice(0, 4)}</option>`).join('')}</select><small class="sub">${imp.vencPdf ? 'Lido no PDF.' : 'Confira na fatura.'} Todas as compras desta fatura contam no ciclo deste mês, como manda o método.</small></div>` : ''}
+    ${imp.fatura ? `<div class="campo ${incerta ? 'fat-incerta' : ''}"><label for="ifat">Fatura que vence em</label><select id="ifat">${Array.from({ length: 8 }, (_, i) => mesMais(imp.fatura, i - 4)).map(k => `<option value="${k}" ${k === imp.fatura ? 'selected' : ''}>${nomeMes(k, true)} de ${k.slice(0, 4)}</option>`).join('')}</select><small class="sub">${imp.vencPdf ? 'Vencimento lido no PDF.' : incerta ? '<b class="risco">Confira na sua fatura o mês do vencimento e confirme.</b> Este cartão ainda não tem dia de fechamento cadastrado, então o app não tem como ter certeza.' : 'Calculado pelo fechamento e vencimento do cartão.'} Todas as compras desta fatura contam no ciclo deste mês, como manda o método.</small>
+      ${incerta ? '<button type="button" class="btn2" id="ifatok" style="margin-top:8px">O vencimento é esse mesmo</button>' : ''}</div>` : ''}
     <div class="imp-todos"><button type="button" class="btn2" id="itodos">Marcar todos</button><button type="button" class="btn2" id="inenhum">Desmarcar todos</button></div>
     <ul class="lista imp-l">${it.map(x => `<li><label class="imp-i ${x.marcado ? '' : 'off'}"><input type="checkbox" data-ii="${x.i}" ${x.marcado ? 'checked' : ''}>
       <span class="t"><b>${esc(x.desc || '(sem descrição)')}</b><small>${dataBr(x.data)}${x.parcela ? ' · parcela ' + x.parcela : ''} · ${x.fora ? `<em class="risco">${esc(x.fora)}</em>` : (x.aviso ? `<em class="risco">${esc(x.aviso)}</em> · ` : '') + esc(x.cat) + ' · ' + `<em class="${x.ciclo === 'A classificar' ? 'risco' : 'ok'}">${esc(x.ciclo)}</em>${x.ia ? ' <i class="tag-ia">IA</i>' : ''}`}</small></span>
-      <span class="v ${x.tipo === 'Receita' ? 'ok' : ''}">${x.tipo === 'Receita' ? '+' : ''}${brl(x.valor)}</span></label></li>`).join('')}</ul>
-    <button class="btn" type="button" id="igo" ${mc.length && !imp.iaRodando ? '' : 'disabled'}>Lançar ${mc.length} ${mc.length === 1 ? 'item' : 'itens'}</button>
+      <span class="v ${x.tipo !== 'Despesa' ? 'ok' : ''}">${x.tipo === 'Estorno' ? '<small>estorno</small> −' : x.tipo === 'Receita' ? '+' : ''}${brl(x.valor)}</span></label></li>`).join('')}</ul>
+    <button class="btn" type="button" id="igo" ${mc.length && !imp.iaRodando && !incerta ? '' : 'disabled'}>Lançar ${mc.length} ${mc.length === 1 ? 'item' : 'itens'}</button>
     <p class="nota">Itens já lançados (mesmo valor, até 3 dias de diferença), pagamentos de fatura e meses antes do início do seu ciclo ficam desmarcados. "Marcar todos" não marca esses; se quiser algum, toque nele.</p>`;
   $('#iprev').querySelectorAll('[data-ii]').forEach(c => c.onchange = () => { const x = imp.itens[+c.dataset.ii]; x.marcado = c.checked; if (x.marcado && x.tipo === 'Receita' && x.ciclo !== 'Receita') x.ciclo = 'Receita'; desenharImport(); });
   $('#itodos').onclick = () => { imp.itens.forEach(x => { if (x.fora) return; x.marcado = true; if (x.tipo === 'Receita' && x.ciclo !== 'Receita') x.ciclo = 'Receita'; }); desenharImport(); };
-  if ($('#ifat')) $('#ifat').onchange = e => { imp.fatura = e.target.value; montarImport(imp.bruto); };
+  if ($('#ifat')) $('#ifat').onchange = e => { imp.fatura = e.target.value; imp.fatConf = true; montarImport(imp.bruto); };
+  if ($('#ifatok')) $('#ifatok').onclick = () => { imp.fatConf = true; desenharImport(); };
   $('#inenhum').onclick = () => { imp.itens.forEach(x => { x.marcado = false; }); desenharImport(); };
   $('#igo').onclick = () => { const mc2 = imp.itens.filter(x => x.marcado); if (mc2.length) enviarImport(mc2); };
 }
@@ -2116,6 +2136,7 @@ function abrirPeloLink() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-acao]'); if (!b) return;
   if (b.dataset.acao === 'fila') abrirFila(); else if (b.dataset.acao === 'simular') abrirSimular(); else if (b.dataset.acao === 'perguntar') abrirPergunta(); else if (b.dataset.acao === 'importar') abrirImportar(); else if (b.dataset.acao === 'convidar') abrirConvite();
+  else if (b.dataset.acao === 'cfg-cartoes') { fecharLanc(); setTimeout(() => { telaConfig(true); setTimeout(() => { const q = $('#cqtd'); if (q) q.scrollIntoView({ block: 'center' }); }, 50); }, 320); }
   else if (b.dataset.acao === 'cfg-receitas') { if (!piloto()) { abrirSaude(); return; } telaConfig(true); setTimeout(() => { const r = $('#cmaisrec'); if (r) r.scrollIntoView({ block: 'center' }); }, 50); }
 });
 function cardConvite() {   // casal escolhido nas 5 perguntas e ainda sem convite: atalho no Início
