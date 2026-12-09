@@ -446,6 +446,8 @@ function msgAuth(e) {
   if (/already registered|already exists/i.test(m)) return 'Este e-mail já tem conta. Toque em Entrar.';
   if (/pwned|leaked|known|easy to guess/i.test(m)) return 'Essa senha é muito comum ou já apareceu em vazamentos. Escolha outra.';
   if (/password/i.test(m) && /6|8|characters|weak/i.test(m)) return 'Use uma senha com pelo menos 8 caracteres.';
+  if (/different from the old|same.?password/i.test(m)) return 'A nova senha precisa ser diferente da anterior.';
+  if (/session.*missing|auth session|jwt|expired/i.test(m)) return 'O link venceu. Peça um novo em "Esqueci a senha".';
   if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere um minuto e tente de novo.';
   if (/fetch|network|conex/i.test(m)) return 'Sem conexão. Tente de novo.';
   return m || 'Não deu certo. Tente de novo.';
@@ -493,6 +495,7 @@ async function telaConta(modo, aviso) {
       const c = await supa(), volta = location.origin + location.pathname;
       if (modo === 'esqueci') {
         const r = await c.auth.resetPasswordForEmail(email, { redirectTo: volta }); if (r.error) throw r.error;
+        try { localStorage.setItem('cr_pediu_senha', String(Date.now())); } catch (x) {}
         btn.textContent = 'Link enviado'; err.textContent = ''; $('#fc').insertAdjacentHTML('beforeend', '<p class="nota">Se houver uma conta com esse e-mail, chega um link em alguns minutos. Veja também o spam.</p>'); return;
       }
       if (modo === 'criar') {
@@ -768,11 +771,40 @@ function telaDemo() {
 }
 
 // ---------------- login
+// Volta do e-mail (trocar senha, confirmar conta). Três formatos possíveis:
+//  1. ?token_hash=...&type=recovery  (modelo de e-mail do Supabase ajustado): o app confirma o link
+//     aqui, só quando a pessoa abre a página. Funciona em qualquer aparelho e não é "gasto" por
+//     antivírus de e-mail que abre os links antes da pessoa.
+//  2. ?code=...  (fluxo PKCE padrão): só funciona no mesmo navegador que pediu o link.
+//  3. #error_code=otp_expired: link vencido ou já usado.
 async function iniciarConta(msg) {
   $('#raiz').innerHTML = '<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1><p>Abrindo…</p></section>';
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const limpar = () => history.replaceState(null, '', location.pathname);
+  const pediuTroca = () => { const t = +localStorage.getItem('cr_pediu_senha') || 0; return Date.now() - t < 24 * 3600e3; };
   try {
-    const c = await supa(), { data } = await c.auth.getSession();
-    if (/type=recovery/.test(location.hash) && data.session) { telaNovaSenha(); return; }
+    const erroLink = q.get('error_code') || h.get('error_code') || q.get('error') || h.get('error');
+    if (erroLink) {
+      limpar();
+      telaConta(pediuTroca() ? 'esqueci' : null, /expired|invalid/i.test(erroLink + (q.get('error_description') || h.get('error_description') || ''))
+        ? 'Este link já foi usado ou venceu. Peça um novo abaixo e abra só o último e-mail que chegar.' : 'Não foi possível abrir o link do e-mail. Peça um novo.');
+      return;
+    }
+    const c = await supa();
+    const th = q.get('token_hash'), tipo = q.get('type');
+    if (th && tipo) {
+      const r = await c.auth.verifyOtp({ token_hash: th, type: tipo });
+      limpar();
+      if (r.error) { telaConta(tipo === 'recovery' ? 'esqueci' : null, 'Este link já foi usado ou venceu. Peça um novo e abra só o último e-mail que chegar.'); return; }
+      if (tipo === 'recovery') { telaNovaSenha(); return; }
+      await depoisDoLogin(); return;
+    }
+    let { data } = await c.auth.getSession();
+    // ?code= ainda sendo trocado pela sessão: espera um pouco antes de decidir
+    if (!data.session && q.get('code')) { await new Promise(r => setTimeout(r, 1200)); ({ data } = await c.auth.getSession()); }
+    const recuperando = /type=recovery/.test(location.hash) || q.get('type') === 'recovery' || (q.get('code') && pediuTroca());
+    if (data.session && recuperando) { limpar(); telaNovaSenha(); return; }
+    if (q.get('code') && !data.session) { limpar(); telaConta(pediuTroca() ? 'esqueci' : null, 'O link precisa ser aberto no mesmo aparelho e navegador em que você pediu. Peça um novo.'); return; }
     if (data.session) { await depoisDoLogin(); return; }
     telaConta(null, msg);
   } catch (x) { telaConta(null, msgAuth(x)); }
@@ -783,7 +815,7 @@ function telaNovaSenha() {
     <button class="btn" type="submit">Salvar e entrar</button><p class="erro" id="nerr" role="alert"></p></form></section>`;
   $('#fn').onsubmit = async e => {
     e.preventDefault(); const s2 = $('#nsenha').value; if (s2.length < 8) { $('#nerr').textContent = 'Use pelo menos 8 caracteres.'; return; }
-    try { const c = await supa(), r = await c.auth.updateUser({ password: s2 }); if (r.error) throw r.error; history.replaceState(null, '', location.pathname); await depoisDoLogin(); }
+    try { const c = await supa(), r = await c.auth.updateUser({ password: s2 }); if (r.error) throw r.error; try { localStorage.removeItem('cr_pediu_senha'); localStorage.setItem('cr_ja_entrou', '1'); } catch (x) {} history.replaceState(null, '', location.pathname); toast('Senha trocada'); await depoisDoLogin(); }
     catch (x) { $('#nerr').textContent = msgAuth(x); }
   };
 }
