@@ -281,7 +281,161 @@
     return montarDados(fonte, opcoes);
   }
 
-  const api = { montarDados, lerSupabase, competencia, status, cicloUsado, parcelasAbertas, somaMes, CICLO_PADRAO };
+  // ---------------------------------------------------------------- gravar no Supabase
+  // Recebe os mesmos pedidos que o app manda para o Apps Script da planilha ({ acao, ... }) e
+  // devolve a mesma resposta ({ ok, erro } ou { ok, res: [...] } nos lotes). Assim as telas não mudam.
+  // Os lançamentos são identificados pelo id (uuid), que montarDados() entrega como "linha".
+  const TIPOS = ['Despesa', 'Receita', 'Estorno'];
+  const dataOk = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(new Date(String(d) + 'T12:00'));
+  const chaveDesc = s => String(s || '').toUpperCase().replace(/[^A-Z ]/g, '').trim().slice(0, 20);
+  const nomeCartao = n => 'Cartão ' + String(n || '').trim().replace(/^Cartão\s+/i, '');
+
+  async function gravarSupabase(sb, corpo) {
+    const q = async p => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
+    let espaco = null, cartoes = null;
+    const meuEspaco = async () => {
+      if (espaco == null) { const d = await q(sb.rpc('meus_espacos')); espaco = Array.isArray(d) ? (typeof d[0] === 'object' ? Object.values(d[0])[0] : d[0]) : d; }
+      if (espaco == null) throw new Error('conta sem espaço');
+      return espaco;
+    };
+    const meusCartoes = async () => cartoes || (cartoes = await q(sb.from('cartoes').select('*').eq('ativo', true)));
+
+    // um lançamento do app ({ tipo, valor, desc, cat, ciclo, resp, forma, data, parcela, fatura }) → linha da tabela
+    const linhaDe = async (l, origem) => {
+      const valor = Math.round(+l.valor * 100) / 100;
+      if (!TIPOS.includes(l.tipo)) throw new Error('tipo inválido');
+      if (!(valor > 0)) throw new Error('valor inválido');
+      if (!dataOk(l.data)) throw new Error('data inválida');
+      if (!l.cat) throw new Error('categoria vazia');
+      if (!l.forma) throw new Error('forma de pagamento vazia');
+      const fatura = /^\d{4}-\d{2}$/.test(String(l.fatura || '')) ? String(l.fatura) : null;
+      const p = /^(\d+)\s*\/\s*(\d+)$/.exec(String(l.parcela || '')), pn = p ? +p[1] : null, pt = p ? +p[2] : null;
+      const parc = p && pt >= 2 && pn >= 1 && pn <= pt;
+      let ciclo = l.tipo === 'Receita' ? (l.ciclo === 'Fora do ciclo' ? 'Fora do ciclo' : 'Receita') : (CICLOS.includes(l.ciclo) && l.ciclo !== 'Receita' ? l.ciclo : 'A classificar');
+      const x = { espaco_id: await meuEspaco(), data: l.data, descricao: String(l.desc || l.cat).slice(0, 200), categoria: l.cat, tipo: l.tipo, forma: l.forma,
+        responsavel: l.resp || null, valor, fatura, parcela_num: parc ? pn : null, parcela_total: parc ? pt : null, ciclo, origem: origem || 'manual' };
+      x.competencia = competencia(x, await meusCartoes());
+      return x;
+    };
+    const lerLanc = async id => {
+      const d = await q(sb.from('lancamentos').select('*').eq('id', String(id)).maybeSingle());
+      if (!d) throw new Error('lançamento não encontrado (talvez já excluído)');
+      return d;
+    };
+    const conferir = (atual, descAntes) => { if (descAntes != null && String(atual.descricao) !== String(descAntes)) throw new Error('o lançamento mudou: atualize a tela e tente de novo'); };
+    const editar = async e => {
+      const atual = await lerLanc(e.linha); conferir(atual, e.descAntes);
+      const c = e.campos || {}, mud = {};
+      if ('valor' in c) { const v = Math.round(+c.valor * 100) / 100; if (!(v > 0)) throw new Error('valor inválido'); mud.valor = v; }
+      if ('desc' in c) mud.descricao = String(c.desc || atual.categoria).slice(0, 200);
+      if ('data' in c) { if (!dataOk(c.data)) throw new Error('data inválida'); mud.data = c.data; }
+      if ('cat' in c) { if (!c.cat) throw new Error('categoria vazia'); mud.categoria = c.cat; }
+      if ('resp' in c) mud.responsavel = c.resp || null;
+      if ('forma' in c) { if (!c.forma) throw new Error('forma de pagamento vazia'); mud.forma = c.forma; }
+      if ('ciclo' in c) { if (!CICLOS.includes(c.ciclo)) throw new Error('ciclo inválido'); mud.ciclo = atual.tipo === 'Receita' && c.ciclo !== 'Fora do ciclo' ? 'Receita' : c.ciclo; }
+      if ('data' in mud || 'forma' in mud) mud.competencia = competencia(Object.assign({}, atual, mud), await meusCartoes());
+      if (Object.keys(mud).length) await q(sb.from('lancamentos').update(mud).eq('id', atual.id));
+    };
+    const aprender = async itens => {   // a escolha de ciclo vira regra para as próximas sugestões (Classificar)
+      const porChave = {};
+      itens.forEach(i => { const ch = chaveDesc(i.desc); if (ch && i.ciclo && i.ciclo !== 'A classificar') porChave[ch] = i.ciclo; });
+      const linhas = Object.keys(porChave).map(chave => ({ espaco_id: espaco, chave, ciclo: porChave[chave], atualizado_em: new Date().toISOString() }));
+      if (linhas.length) await q(sb.from('regras').upsert(linhas, { onConflict: 'espaco_id,chave' }));
+    };
+    const lote = async (itens, f) => {   // cada item responde sozinho, como no Apps Script
+      const res = [];
+      for (const it of itens || []) { try { await f(it); res.push({ ok: true }); } catch (e) { res.push({ ok: false, erro: e.message || String(e) }); } }
+      return { ok: true, res };
+    };
+
+    try {
+      switch (corpo && corpo.acao) {
+        case 'lancar': await q(sb.from('lancamentos').insert(await linhaDe(corpo.l || {}))); return { ok: true };
+        case 'lancarLote': {
+          const res = [], boas = [];
+          for (const l of corpo.itens || []) { try { boas.push(await linhaDe(l, 'importacao')); res.push({ ok: true }); } catch (e) { res.push({ ok: false, erro: e.message }); } }
+          if (boas.length) await q(sb.from('lancamentos').insert(boas));
+          return { ok: true, res };
+        }
+        case 'editar': await editar(corpo.e || {}); return { ok: true };
+        case 'editarLote': return await lote(corpo.itens, editar);
+        case 'excluir': { const a = await lerLanc(corpo.linha); conferir(a, corpo.descAntes); await q(sb.from('lancamentos').delete().eq('id', a.id)); return { ok: true }; }
+        case 'classificar': {
+          await meuEspaco();
+          const r = await lote(corpo.itens, async i => {
+            const a = await lerLanc(i.linha); conferir(a, i.desc);
+            if (!CICLOS.includes(i.ciclo)) throw new Error('ciclo inválido');
+            await q(sb.from('lancamentos').update({ ciclo: a.tipo === 'Receita' && i.ciclo !== 'Fora do ciclo' ? 'Receita' : i.ciclo }).eq('id', a.id));
+          });
+          await aprender((corpo.itens || []).filter((_, k) => r.res[k].ok));
+          const erro = r.res.find(x => !x.ok); return erro ? { ok: false, erro: erro.erro } : { ok: true };
+        }
+        case 'confirmar': {   // "Recebi": a receita prevista vira realizada, com o valor e a data de hoje
+          const a = await lerLanc(corpo.linha), v = Math.round(+corpo.valor * 100) / 100;
+          if (!(v > 0)) throw new Error('valor inválido'); if (!dataOk(corpo.data)) throw new Error('data inválida');
+          const mud = { valor: v, data: corpo.data, origem: 'manual' };
+          mud.competencia = competencia(Object.assign({}, a, mud), await meusCartoes());
+          await q(sb.from('lancamentos').update(mud).eq('id', a.id)); return { ok: true };
+        }
+        case 'meta': {
+          const m = +corpo.meta; if (!(m >= 0 && m <= 1)) throw new Error('meta inválida');
+          await q(sb.from('config').upsert({ espaco_id: await meuEspaco(), meta: m }, { onConflict: 'espaco_id' })); return { ok: true };
+        }
+        case 'cartoes': {   // "Outros cartões": do 3º em diante; os dois primeiros ficam como estão
+          const e = await meuEspaco(), todos = await q(sb.from('cartoes').select('*').order('ordem'));
+          const fixos = todos.filter(c => c.ativo && c.ordem < 2).map(c => c.nome);
+          const novos = (corpo.cartoes || []).map((c, i) => ({ espaco_id: e, nome: nomeCartao(c.nome), banco: String(c.nome || '').replace(/^Cartão\s+/i, ''), limite: +c.limite || null,
+            dia_fechamento: +c.fech || null, dia_vencimento: +c.venc || null, ordem: 2 + i, ativo: true })).filter(c => !fixos.includes(c.nome));
+          await salvarCartoes(e, todos, novos, c => c.ordem >= 2);
+          return { ok: true };
+        }
+        case 'configurar': {
+          const c = corpo.c || {}, e = await meuEspaco();
+          const pessoas = (c.pessoas || []).map(p => ({ nome: String(p.nome || '').trim() })).filter(p => p.nome);
+          if (!pessoas.length) throw new Error('falta o nome de quem vai usar');
+          const cfg = { espaco_id: e, pessoas, pronto: true };
+          if (c.meta != null) cfg.meta = +c.meta;
+          if (c.emails != null) cfg.emails = String(c.emails);
+          if (c.investido != null) cfg.investido_inicial = +c.investido;
+          const atual = await q(sb.from('config').select('mes_inicial').maybeSingle());
+          if (!atual || !atual.mes_inicial) { const d = new Date(); cfg.mes_inicial = d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+          await q(sb.from('config').upsert(cfg, { onConflict: 'espaco_id' }));
+          if (Array.isArray(c.salarios)) {
+            await q(sb.from('receitas_fixas').delete().eq('espaco_id', e));
+            const rs = c.salarios.map((s, i) => ({ espaco_id: e, pessoa: (pessoas[+s.pessoa || 0] || pessoas[0]).nome, descricao: String(s.desc || '').slice(0, 80), dia: Math.min(Math.max(+s.dia || 1, 1), 31), valor: +s.valor, ordem: i }));
+            if (rs.length) await q(sb.from('receitas_fixas').insert(rs));
+          }
+          if (Array.isArray(c.fixas)) {
+            await q(sb.from('contas_fixas').delete().eq('espaco_id', e));
+            const fs = c.fixas.map((f, i) => ({ espaco_id: e, nome: String(f.nome || '').slice(0, 80), categoria: f.cat || null, dia: Math.min(Math.max(+f.dia || 0, 0), 31), valor: +f.valor || 0, ordem: i }));
+            if (fs.length) await q(sb.from('contas_fixas').insert(fs));
+          }
+          if (Array.isArray(c.cartoes)) {   // os cartões da configuração são os primeiros (ordem 0, 1, …)
+            const todos = await q(sb.from('cartoes').select('*').order('ordem'));
+            const novos = c.cartoes.map((x, i) => ({ espaco_id: e, nome: nomeCartao(x.nome), banco: String(x.nome || '').replace(/^Cartão\s+/i, ''), limite: +x.limite || null,
+              dia_fechamento: +x.fech || null, dia_vencimento: +x.venc || null, ordem: i, ativo: true }));
+            await salvarCartoes(e, todos, novos, x => x.ordem < Math.max(2, novos.length));
+          }
+          return { ok: true };
+        }
+        default: return { ok: false, erro: 'ação desconhecida: ' + (corpo && corpo.acao) };
+      }
+    } catch (e) { return { ok: false, erro: e.message || String(e) }; }
+
+    // grava a lista de cartões: atualiza pelo nome, cria os novos e desliga (sem apagar) os que saíram da lista.
+    // Desligar em vez de apagar: os lançamentos antigos continuam com o nome do cartão.
+    async function salvarCartoes(e, todos, novos, doGrupo) {
+      const nomes = novos.map(c => c.nome);
+      for (const c of novos) {
+        const ja = todos.find(t => t.nome === c.nome);
+        if (ja) await q(sb.from('cartoes').update(c).eq('id', ja.id)); else await q(sb.from('cartoes').insert(c));
+      }
+      const sair = todos.filter(t => t.ativo && doGrupo(t) && !nomes.includes(t.nome)).map(t => t.id);
+      if (sair.length) await q(sb.from('cartoes').update({ ativo: false }).in('id', sair));
+    }
+  }
+
+  const api = { montarDados, lerSupabase, gravarSupabase, competencia, status, cicloUsado, parcelasAbertas, somaMes, CICLO_PADRAO };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.CicloCalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
