@@ -106,19 +106,22 @@
     const invs = fonte.investimentos || [];
     const aporteAba = m => soma(invs.filter(i => mesDe(i.data) === m), i => (i.tipo === 'Aporte' ? num(i.valor) : i.tipo === 'Resgate' ? -num(i.valor) : 0));
 
-    // ---- aba Cartões, "Fatura mês a mês": a fatura lançada substitui a previsão de parcelas
+    // ---- aba Cartões, "Fatura mês a mês": fatura = o maior entre o lançado e as parcelas previstas
+    // (regra da planilha do casal, 10/12: uma fatura só em parte lançada, por exemplo pela Pluggy antes
+    // de fechar, não esconde as parcelas já assumidas). A planilha modelo usava "lançado, se houver".
+    // Ciclo!39 "parcelas previstas" = só o que falta além do lançado: max(previsto − lançado, 0).
     const compras = (fonte.compras || []).map(c => Object.assign({}, c, { valor_parcela: num(c.valor_parcela), abertas: parcelasAbertas(c, L) }));
     const prevCartao = (nome, m) => soma(compras.filter(c => c.forma === nome && c.abertas.includes(m)), c => c.valor_parcela);
     const faturaMes = m => cartoes.map(c => {
       const lanc = r2(soma(doMes(m).filter(l => l.forma === c.nome), desp)), pv = r2(prevCartao(c.nome, m));
-      return { nome: c.nome, lanc, prev: pv, fatura: lanc > 0 ? lanc : pv };
+      return { nome: c.nome, lanc, prev: pv, fatura: Math.max(lanc, pv) };
     });
     const cartoesMeses = meses.map(m => {
       const f = faturaMes(m), a = f[0] || { lanc: 0, prev: 0, fatura: 0 }, b = f[1] || { lanc: 0, prev: 0, fatura: 0 };
       return { mes: m, interLanc: a.lanc, interPrev: a.prev, inter: a.fatura, nuLanc: b.lanc, nuPrev: b.prev, nubank: b.fatura, total: r2(soma(f, x => x.fatura)), porCartao: f };
     });
     const totalCartoes = m => (cartoesMeses.find(c => c.mes === m) || { total: 0 }).total;
-    const parcPrevistas = m => soma(cartoes, c => prevCartao(c.nome, m));
+    const parcPrevistas = m => soma(faturaMes(m), f => Math.max(f.prev - f.lanc, 0));
 
     // ---- aba Painel (um mês por vez na planilha; aqui, os 12)
     const mesesPainel = meses.map(m => {

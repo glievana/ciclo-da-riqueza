@@ -80,13 +80,16 @@ create table if not exists public.compras (
   descricao       text   not null,
   forma           text   not null,                                         -- cartão da compra
   valor_parcela   numeric(14,2) not null check (valor_parcela > 0),
-  parcelas        smallint not null check (parcelas between 2 and 48),
+  parcelas        smallint not null check (parcelas between 1 and 48),   -- 1: compra copiada da planilha com só a última parcela por lançar
   primeira_fatura text   not null check (primeira_fatura ~ '^\d{4}-\d{2}$'),   -- mês da fatura da parcela 1
   categoria       text,
   ciclo           text,
   criado_em       timestamptz not null default now()
 );
 create index if not exists compras_espaco on public.compras(espaco_id, primeira_fatura);
+-- 10/12: aceita 1 parcela (na cópia das planilhas, a compra começa na 1ª parcela que falta)
+alter table public.compras drop constraint if exists compras_parcelas_check;
+alter table public.compras add constraint compras_parcelas_check check (parcelas between 1 and 48);
 
 -- ---------------------------------------------------------------- receitas que se repetem (salários)
 create table if not exists public.receitas_fixas (

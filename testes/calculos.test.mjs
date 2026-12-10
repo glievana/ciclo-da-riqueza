@@ -122,5 +122,16 @@ ok(D.parcelas.length === 2 && D.parcelas.find(p => p.desc === 'Celular').restant
 ok(D.fila.total === 1 && D.fila.itens[0].desc === 'PIX ENVIADO J SILVA', 'fila de classificação com o lançamento sem ciclo');
 ok(D._parcOk === true, 'o remendo ajustarParcelas() não roda sobre os dados do Supabase');
 
+// fatura em parte lançada (regra da planilha do casal): conta o maior entre lançado e previsto,
+// e as parcelas a lançar são só o que falta. Ex.: parcelas de R$ 300 em jan/27 e R$ 100 já lançados.
+{
+  const P = { config: { meta: 0.1, mes_inicial: '2026-12' }, cartoes: [{ nome: 'Cartão X', dia_fechamento: 1, dia_vencimento: 10, ordem: 0 }],
+    compras: [{ id: 'c1', descricao: 'TV', forma: 'Cartão X', valor_parcela: 300, parcelas: 3, primeira_fatura: '2027-01' }],
+    lancamentos: [{ id: 'a', data: '2026-12-05', descricao: 'Mercado', categoria: 'Mercado', tipo: 'Despesa', forma: 'Cartão X', valor: 100, fatura: '2027-01', ciclo: 'Padrão de vida' }] };
+  const X = calc.montarDados(P, { hoje: HOJE }), j = X.cartoes.meses.find(m => m.mes === '2027-01'), cj = X.ciclo.meses.find(m => m.mes === '2027-01');
+  ok(j.inter === 300 && j.interLanc === 100 && cj.parcelas === 200 && cj.aPagar === 100 && cj.comprometido === 300,
+    'fatura em parte lançada: conta R$ 300 (não só os R$ 100 lançados) e prevê só os R$ 200 que faltam', JSON.stringify({ fatura: j.inter, parcelas: cj.parcelas, aPagar: cj.aPagar }));
+}
+
 if (falhas) { console.log(`calculos: ${falhas} falha(s)`); process.exit(1); }
 console.log('calculos: tudo certo');
