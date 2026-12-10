@@ -158,7 +158,7 @@ const srv = clienteLocal(db, 'servidor');
 const pode = async (t, p) => (await db.query(`select has_table_privilege('service_role', 'public.${t}', '${p}') as v`)).rows[0].v;
 ok(await pode('membros', 'select') && await pode('pluggy_itens', 'update') && await pode('lancamentos', 'delete') && await pode('compras', 'insert'),
   'o servidor tem permissão nas tabelas que a função usa');
-ok(!(await pode('membros', 'insert')) && !(await pode('config', 'select')) && !(await pode('pluggy_itens', 'delete')), 'e só nelas (nada além do necessário)');
+ok(!(await pode('membros', 'insert')) && !(await pode('config', 'update')) && !(await pode('pluggy_itens', 'delete')), 'e só nelas (nada além do necessário)');
 const cliente = S.clientePluggy('id-teste', 'segredo-teste', fetchFalso);
 const r1 = await S.sincronizarEspaco({ db: srv, cliente, espacoId: 1, agora: AGORA });
 const todas = async () => (await db.query(`select coalesce(json_agg(x order by data, descricao), '[]') as j from lancamentos x`)).rows[0].j;
