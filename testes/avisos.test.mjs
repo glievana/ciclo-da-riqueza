@@ -133,8 +133,11 @@ const pg = enviados.find(e => /pague-se/.test(e.subject)), cx = enviados.find(e 
 ok(pg && pg.subject === 'Ciclo da Riqueza: pague-se primeiro (R$ 480,00)', 'pague-se: só o salário que caiu nos últimos 3 dias (10% de R$ 4.800 = R$ 480)');
 ok(pg && !/previsto|Reembolso|Freela|ainda vai cair/.test(pg.text), 'ignora receita prevista, fora do ciclo, antiga e futura');
 ok(pg && pg.text.includes('https://ciclodariqueza.app.br/?lancar=480.00&ciclo=Investimento'), 'link que abre o app já com o investimento para lançar');
+ok(pg && pg.html && pg.html.includes('href="https://ciclodariqueza.app.br/?lancar=480.00&amp;ciclo=Investimento"') && pg.html.includes('Lançar o investimento no app'),
+  'pague-se com o mesmo visual e o botão que abre o app com o investimento preenchido');
 ok(pg && JSON.stringify(pg.to) === '["ana@ficticio.test","bruno@ficticio.test"]' && pg.from === 'Ciclo da Riqueza <avisos@ficticio.test>' && pg.auth === 'Bearer re_teste' && pg.chave.startsWith('1-paguese-'),
   'envio pelo Resend para os e-mails da configuração, com chave contra repetição');
+ok(cx && cx.html && cx.html.includes('Ver as conexões no app') && cx.html.includes('Laranja'), 'aviso de conexão com o mesmo visual');
 ok(cx && cx.text.includes('Laranja: a senha ou o acesso mudou') && !cx.text.includes('Banco da conta') && !cx.text.includes('Carla'), 'conexão: avisa só o banco com problema, só do próprio espaço');
 ok(r1.msg === 'paguese enviado; conexao enviado', 'resultado da rodada: ' + r1.msg);
 ok(enviados.every(e => !e.to.includes('carla@ficticio.test')), 'o espaço com avisos desligados não recebe nada');
@@ -150,7 +153,10 @@ ok(r4.enviados.length === 1 && r4.enviados[0].enviado && enviados.length === 3, 
 // ---------------------------------------------------------------- resumo pela rodada
 const s1 = await rodar(1, 'resumo');
 const rs = enviados.find(e => /Resumo da semana/.test(e.subject));
-ok(s1.enviados.length === 1 && rs && rs.html.includes('DESPESAS DA SEMANA') && rs.text.includes('R$ 470,00'), 'resumo enviado com texto e HTML');
+ok(s1.enviados.length === 1 && rs && rs.html.includes('Despesas da semana') && rs.text.includes('R$ 470,00'), 'resumo enviado com texto e HTML');
+ok(rs && rs.html.startsWith('<!DOCTYPE html>') && rs.html.includes('#0D0C0B') && rs.html.includes('#E4A73C') && rs.html.includes('icon-192.png')
+  && /href="https:\/\/ciclodariqueza\.app\.br\/"[^>]*>Abrir o Ciclo da Riqueza/.test(rs.html), 'visual do app no e-mail: fundo carvão, dourado, logo e botão para abrir o app');
+ok(rs && rs.html.includes('Para onde foi o dinheiro no mês') && !/planilha/i.test(rs.html + rs.text), 'o e-mail não fala mais em planilha');
 const s2 = await rodar(1, 'resumo');
 ok(s2.enviados.length === 0, 'o resumo não sai duas vezes no mesmo dia');
 const s3 = await rodar(2, 'resumo');
