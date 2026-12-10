@@ -25,6 +25,7 @@ export function clienteLocal(db, uid) {
       if (!q.filtros.length) return '';
       return ' where ' + q.filtros.map(f => {
         if (f.tipo === 'eq') { params.push(f.v); return `${ident(f.c)} = $${params.length}`; }
+        if (f.tipo === 'gte') { params.push(f.v); return `${ident(f.c)} >= $${params.length}`; }
         const ps = f.v.map(v => { params.push(v); return '$' + params.length; });
         return ps.length ? `${ident(f.c)} in (${ps.join(', ')})` : 'false';
       }).join(' and ');
@@ -68,6 +69,7 @@ export function clienteLocal(db, uid) {
       delete() { q.op = 'delete'; return b; },
       eq(c, v) { q.filtros.push({ tipo: 'eq', c, v }); return b; },
       in(c, v) { q.filtros.push({ tipo: 'in', c, v }); return b; },
+      gte(c, v) { q.filtros.push({ tipo: 'gte', c, v }); return b; },
       order(c) { q.ordem = c; return b; },
       range(de, ate) { q.de = de; q.ate = ate; return b; },
       maybeSingle() { q.um = true; return b; },

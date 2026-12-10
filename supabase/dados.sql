@@ -285,3 +285,28 @@ do $$ begin
     grant select, insert, update, delete on public.lancamentos to service_role;
   end if;
 end $$;
+
+-- ================================================================ AVISOS POR E-MAIL (10/12/2026)
+-- Resumo da semana, "pague-se primeiro" e conexão com o banco que precisa de atenção (função pluggy,
+-- arquivo avisos.js). Só sai para o espaço com avisos_email ligado e e-mails em config.emails.
+-- Desligado por padrão: no casal, ligar só no dia da troca, junto com o desligamento dos e-mails da planilha.
+alter table public.config add column if not exists avisos_email boolean not null default false;
+
+create table if not exists public.avisos_enviados (
+  id         bigint generated always as identity primary key,
+  espaco_id  bigint not null references public.espacos(id) on delete cascade,
+  tipo       text   not null check (tipo in ('resumo', 'paguese', 'conexao')),
+  chave      text   not null,                  -- resumo/conexão: o dia; pague-se: o id do lançamento
+  enviado_em timestamptz not null default now(),
+  unique (espaco_id, tipo, chave)
+);
+alter table public.avisos_enviados enable row level security;   -- sem política: o app não lê nem grava
+revoke all on public.avisos_enviados from anon, authenticated;
+
+-- o servidor lê o espaço inteiro para montar o resumo com os mesmos números da tela
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant select on public.config, public.previsao, public.investimentos, public.corridas, public.contas_fixas, public.regras to service_role;
+    grant select, insert on public.avisos_enviados to service_role;
+  end if;
+end $$;
