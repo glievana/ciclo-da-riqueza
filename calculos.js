@@ -50,6 +50,10 @@
   // Lançamentos!K (valor com sinal): despesa negativa; receita e estorno positivos.
   // "Despesa líquida" = despesa − estorno (a forma usada em todas as somas de despesa).
   const desp = l => (l.tipo === 'Despesa' ? l.valor : l.tipo === 'Estorno' ? -l.valor : 0);
+  // "Fora do ciclo" (empréstimo, transferência entre contas, reembolso): aparece no extrato, mas não conta como
+  // receita nem despesa no Painel, no Ciclo e nas categorias (decisão de 10/12/2026; a planilha somava).
+  // A fatura do cartão continua com tudo, porque é a conta real a pagar.
+  const foraCiclo = l => l.ciclo === 'Fora do ciclo';
 
   // Meses que faltam lançar de cada compra parcelada (aba Cartões, "Parcelamentos em aberto"):
   // o calendário sai da compra (primeira fatura + nº de parcelas), nunca do texto "1/10".
@@ -125,14 +129,16 @@
 
     // ---- aba Painel (um mês por vez na planilha; aqui, os 12)
     const mesesPainel = meses.map(m => {
-      const recLanc = soma(doMes(m).filter(l => l.tipo === 'Receita'), l => l.valor);
+      const recLanc = soma(doMes(m).filter(l => l.tipo === 'Receita' && !foraCiclo(l)), l => l.valor);
       const rec = r2((recLanc > 0 ? recLanc : recPrevista(m)) + uber(m));                                   // Painel!B7
-      const fora = soma(doMes(m).filter(l => !nomesCartao.has(l.forma)), desp);
+      const fora = soma(doMes(m).filter(l => !nomesCartao.has(l.forma) && !foraCiclo(l)), desp)
+        - soma(doMes(m).filter(l => nomesCartao.has(l.forma) && foraCiclo(l)), desp);                      // tira da fatura o que é fora do ciclo
+      const foraDesp = r2(soma(doMes(m).filter(foraCiclo), desp)), foraRec = r2(soma(doMes(m).filter(l => l.tipo === 'Receita' && foraCiclo(l)), l => l.valor));
       const despPrev = r2(despPrevCats(m) + totalCartoes(m));                                                // Previsão!30
       const d = r2(futuro(m) ? Math.max(totalCartoes(m) + fora, despPrev) : totalCartoes(m) + fora);       // Painel!D7
       const ap = r2(futuro(m) ? Math.max(aporteAba(m), aporteMin) : aporteAba(m));                           // Painel!F7
       const recPrev = r2(recPrevTotal(m));                                                                   // Painel!C8
-      return { mes: m, rec, desp: d, aporte: ap, sobra: r2(rec - d - ap), recPrev, despPrev, sobraPrev: r2(recPrev - despPrev - aporteMin) };
+      return { mes: m, rec, desp: d, aporte: ap, sobra: r2(rec - d - ap), recPrev, despPrev, sobraPrev: r2(recPrev - despPrev - aporteMin), foraDesp, foraRec };
     });
 
     // ---- aba Ciclo
@@ -150,7 +156,7 @@
         return Object.assign(fixo, { receita: null, base: '', padrao: null, resultado: null, investimento: null, alavancagem: null, euMereco: null, aClassificar: null,
           saldoLivre: null, pCusto: null, pResultado: null, pInvestido: null, pEuMereco: null, pClassificar: null, pLivre: null, bateu: '', sequencia: null, deltaCusto: null, alerta: '' });
       }
-      const recLanc = soma(real(m).filter(l => l.cicloUsado === 'Receita'), l => l.valor);                   // Ciclo!8
+      const recLanc = soma(real(m).filter(l => l.cicloUsado === 'Receita' && !foraCiclo(l)), l => l.valor);   // Ciclo!8
       const R = r2((recLanc + aReceber > 0 ? recLanc + aReceber : recPrevista(m)) + uber(m));                // Ciclo!11
       const base = aReceber > 0 ? 'lançada + a receber' : recLanc > 0 ? 'lançada' : 'prevista';             // Ciclo!12
       const padrao = r2(somaCiclo(m, 'Padrão de vida')), inv = r2(somaCiclo(m, 'Investimento') + aporteAba(m));
@@ -181,7 +187,7 @@
     const orc = {}, gastos = {};
     meses.forEach(m => {
       orc[m] = {}; catsPrev.filter(c => !catReceita.has(c)).forEach(c => { const v = prev(c, m); if (v) orc[m][c] = r2(v); });
-      const g = {}; doMes(m).filter(l => l.tipo !== 'Receita').forEach(l => { g[l.categoria] = r2((g[l.categoria] || 0) + desp(l)); });
+      const g = {}; doMes(m).filter(l => l.tipo !== 'Receita' && !foraCiclo(l)).forEach(l => { g[l.categoria] = r2((g[l.categoria] || 0) + desp(l)); });
       Object.keys(g).forEach(c => { if (!g[c]) delete g[c]; });
       if (Object.keys(g).length) gastos[m] = g;
     });

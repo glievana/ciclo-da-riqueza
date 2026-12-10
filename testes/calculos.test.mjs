@@ -85,6 +85,32 @@ relata('competência de cada lançamento igual à planilha (fatura do cartão, f
 relata('status Realizado / A realizar igual à planilha (data futura, mês futuro, previsão)',
   plan.lancamentos.filter(e => (porLinha[idPorLinha[e.linha]] || {}).status !== e.status).map(e => `linha ${e.linha}: planilha ${e.status} x app ${(porLinha[idPorLinha[e.linha]] || {}).status}`));
 
+// Fora do ciclo: diferença de propósito em relação à planilha (10/12/2026). A planilha somava o "Fora do ciclo"
+// nas despesas do Painel e nas categorias; o app não soma (a tela promete "não conta como receita nem despesa").
+// A referência da planilha é ajustada só por esses lançamentos; todo o resto continua igual à planilha.
+const foraFic = doBanco.lancamentos.filter(l => l.ciclo === 'Fora do ciclo' && l.tipo === 'Despesa');
+ok(foraFic.length === 1 && foraFic[0].competencia === '2026-09' && +foraFic[0].valor === 1000, 'o casal fictício tem um lançamento Fora do ciclo (empréstimo de R$ 1.000 em setembro)');
+foraFic.forEach(l => {
+  const p = plan.painel.find(x => x.mes === l.competencia); p.desp -= +l.valor; p.sobra += +l.valor;
+  const g = plan.gastos.find(x => x.mes === l.competencia); g[l.categoria] -= +l.valor;
+});
+const set = D.meses.find(x => x.mes === '2026-09');
+ok(set.foraDesp === 1000 && set.foraRec === 0, 'Painel: o Fora do ciclo do mês aparece à parte (R$ 1.000 em setembro), fora das despesas e da sobra');
+{
+  const mini = calc.montarDados({ config: { pessoas: [{ nome: 'Ana' }], mes_inicial: '2026-12' },
+    cartoes: [{ id: 1, nome: 'Cartão Laranja', limite: 5000, dia_fechamento: 25, dia_vencimento: 5, ordem: 0 }],
+    lancamentos: [
+      { id: 'a', data: '2026-12-02', descricao: 'Mercado', categoria: 'Mercado', tipo: 'Despesa', forma: 'Cartão Laranja', valor: 300, fatura: '2026-12', competencia: '2026-12', ciclo: 'Padrão de vida' },
+      { id: 'b', data: '2026-12-03', descricao: 'Compra para a mãe (ela devolve)', categoria: 'Outros', tipo: 'Despesa', forma: 'Cartão Laranja', valor: 200, fatura: '2026-12', competencia: '2026-12', ciclo: 'Fora do ciclo' },
+      { id: 'c', data: '2026-12-04', descricao: 'Mãe devolveu', categoria: 'Outras receitas', tipo: 'Receita', forma: 'Pix/Conta', valor: 200, competencia: '2026-12', ciclo: 'Fora do ciclo' },
+      { id: 'd', data: '2026-12-05', descricao: 'Salário', categoria: 'Salário', tipo: 'Receita', forma: 'Pix/Conta', valor: 3000, competencia: '2026-12', ciclo: 'Receita' },
+    ] }, { hoje: '2026-12-20T10:00' });
+  const mm = mini.meses.find(x => x.mes === '2026-12'), cc = mini.cartoes.meses.find(x => x.mes === '2026-12'), cy = mini.ciclo.meses.find(x => x.mes === '2026-12');
+  ok(mm.desp === 300 && mm.rec === 3000 && mm.foraDesp === 200 && mm.foraRec === 200 && cc.total === 500 && cy.receita === 3000 && !(mini.gastos['2026-12'] || {}).Outros,
+    'compra Fora do ciclo no cartão: fica na fatura (R$ 500), mas não entra nas despesas, nas categorias, nem a devolução na receita (Painel e Ciclo)',
+    `desp ${mm.desp} rec ${mm.rec} fora ${mm.foraDesp}/${mm.foraRec} fatura ${cc.total} ciclo ${cy.receita}`);
+}
+
 // Painel: visão dos 12 meses
 relata('Painel: receitas, despesas, aportes e sobra de cada mês', diferencas(plan.painel, D.meses, ['rec', 'desp', 'aporte', 'sobra']));
 relata('Painel: receitas, despesas e sobra previstas de cada mês', diferencas(plan.painel, D.meses, ['recPrev', 'despPrev', 'sobraPrev']));

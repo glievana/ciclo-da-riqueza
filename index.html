@@ -1213,7 +1213,7 @@ function telaMes() {
         <div><span>Sobra do mês</span><b class="${res.sobra < 0 ? 'neg' : 'ok'}">${est.soPct ? pct(res.sobra / res.R) : brl0(res.sobra)}</b><small>${res.sobra < 0 ? 'faltou no mês' : 'ainda sem destino'}</small></div></div>`
       : `<div class="grade" style="margin-top:8px">
         <div data-acao="receitas" role="button" tabindex="0" class="clic"><span>Receita ›</span><b>${est.soPct ? '100%' : brl0(m.rec)}</b><small>${est.soPct ? 'base do mês' : 'prevista ' + brl0(m.recPrev)}</small></div>
-        <div><span>Gastos</span><b class="${m.desp > m.rec ? 'neg' : ''}">${est.soPct ? p(m.desp) : brl0(m.desp)}</b><small>${est.soPct ? 'da receita' : 'prevista ' + brl0(m.despPrev)}</small></div>
+        <div><span>Gastos</span><b class="${m.desp > m.rec ? 'neg' : ''}">${est.soPct ? p(m.desp) : brl0(m.desp)}</b><small>${est.soPct ? 'da receita' : 'prevista ' + brl0(m.despPrev)}${m.foraDesp && !est.soPct ? ' · + ' + brl0(m.foraDesp) + ' fora do ciclo' : ''}</small></div>
         <div><span>Investido</span><b>${est.soPct ? p(m.aporte) : brl0(m.aporte)}</b><small>meta mínima ${est.soPct ? p(d.invest.aporteMin) : brl0(d.invest.aporteMin)}</small></div>
         <div><span>Sobra do mês</span><b class="${st.c}">${est.soPct ? p(m.sobra) : brl0(m.sobra)}</b><small>${est.soPct ? 'da receita' : 'prevista ' + brl0(m.sobraPrev)}</small></div></div>`}
       <div style="margin-top:12px">${statusHtml(st.c, st.t)}</div></div>
