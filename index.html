@@ -773,6 +773,26 @@ main.entra .grande,main.entra .num.grande,main.entra .cc .valor{animation:acende
   .btn::after,.selo.ganho::after,.veredito-mes.vm-ok::after,.fr-mic::before,.fr-mic::after{display:none}
   .folha,.toast,.lista li.clic,.cc,.seg button,.chips button{transition:none}
 }
+
+/* ================= efeitos visuais: Completo / Leve / Mínimo (o app escolhe sozinho ou a pessoa escolhe) ================= */
+/* Leve: sem o desfoque de vidro (o mais pesado), fundo parado, sem brilhos que nunca param; o fluxo do ciclo continua */
+html.fx-leve .abas,html.fx-leve .abas::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.fx-leve .abas::before{background:rgba(22,19,16,.97)}
+html.fx-leve .fundo-vivo i,html.fx-leve .fundo-vivo u,html.fx-leve .topo h1,html.fx-leve .entrada-rapida button,html.fx-leve .entrada-rapida button svg,html.fx-leve .aba.mais .bt::before,html.fx-leve .cc::before,html.fx-leve .cc::after,html.fx-leve .bc-barra::after,html.fx-leve .ola .pt.ok,html.fx-leve .diagrama .respira{animation:none!important}
+html.fx-leve .fundo-vivo u,html.fx-leve .bc-barra::after,html.fx-leve .cc::before{display:none}
+html.fx-leve .fundo-vivo i{will-change:auto}
+/* Mínimo: nada se mexe (as mesmas regras de "reduzir movimento") */
+html.fx-min .desenha{animation:none;stroke-dashoffset:0}
+html.fx-min .fr-mic{animation:none}
+html.fx-min #sync.girando svg{animation:none}
+html.fx-min .fundo-vivo i,html.fx-min .fundo-vivo u,html.fx-min .topo h1,html.fx-min main.entra>*,html.fx-min .bc-barra i,html.fx-min .bc-barra::after,html.fx-min .entrada-rapida button,html.fx-min .entrada-rapida button svg,html.fx-min .aba.mais .bt::before,html.fx-min .cc::before,html.fx-min .cc::after,html.fx-min .barra i,html.fx-min .diagrama .fluxo,html.fx-min .diagrama .respira{animation:none!important}
+html.fx-min .fundo-vivo u,html.fx-min .bc-barra::after,html.fx-min .cc::before{display:none}
+html.fx-min .onda-i{display:none}
+html.fx-min .ola .pt.ok,html.fx-min .aviso.alerta .ic svg,html.fx-min .sec[open]>:not(summary),html.fx-min .btn::after,html.fx-min .erro:not(:empty),html.fx-min .alca,html.fx-min .folha.on>*,html.fx-min .folha.on .lista.extrato>li,html.fx-min .cc-barra i,html.fx-min .graf rect,html.fx-min .graf polyline,html.fx-min .graf path,html.fx-min .anel .arco,html.fx-min .selo.ganho::after,html.fx-min .mm-mic,html.fx-min .folha.on .mm-grade>*,html.fx-min .fr-mic::before,html.fx-min .fr-mic::after,html.fx-min .fila-card,html.fx-min .ciclos-g button.sug::after,html.fx-min .feito svg,html.fx-min main.carregando::before,html.fx-min .entrada .logo,html.fx-min .entrada h1,html.fx-min .veredito-mes.vm-ok::after,html.fx-min main.entra .grande,html.fx-min main.entra .num.grande,html.fx-min main.entra .cc .valor{animation:none!important}
+html.fx-min .graf polyline,html.fx-min .graf path[fill="none"]{stroke-dashoffset:0}
+html.fx-min .btn::after,html.fx-min .selo.ganho::after,html.fx-min .veredito-mes.vm-ok::after,html.fx-min .fr-mic::before,html.fx-min .fr-mic::after{display:none}
+html.fx-min .folha,html.fx-min .toast,html.fx-min .lista li.clic,html.fx-min .cc,html.fx-min .seg button,html.fx-min .chips button{transition:none}
+.efx .seg button{font-size:13px}
 </style>
 </head>
 <body>
@@ -793,7 +813,65 @@ main.entra .grande,main.entra .num.grande,main.entra .cc .valor{animation:acende
 })();
 const API = (() => { try { return localStorage.getItem('cr_api'); } catch (x) { return null; } })() || 'https://script.google.com/macros/s/AKfycbwwsXhmrX7bmAaDIj0nTk8NUWSQuNEboqksdKFRZy8KjbhnumJcc4iewzm_Cn3IYIA6FA/exec';
 const DEMO = /[?&]demo/.test(location.search);
-const MOVE_OK = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+// Efeitos visuais, como a qualidade do vídeo no Netflix: Completo, Leve ou Mínimo. No Automático o app mede se a
+// tela roda liso nos primeiros segundos e desce um nível sozinho se engasgar (durante o uso só desce; quem desceu
+// tenta o Completo de novo depois de 7 dias). "Reduzir movimento" do celular sempre vale como Mínimo.
+const FX_NIVEIS = ['completo', 'leve', 'minimo'];
+const SISTEMA_PARADO = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const FX = { auto: 'completo', medindo: false };
+try { const a = JSON.parse(localStorage.getItem('cr_fx_auto') || 'null'); if (a && FX_NIVEIS.includes(a.n) && Date.now() - a.t < 7 * 864e5) FX.auto = a.n; } catch (x) {}
+const fxEscolha = () => { try { const v = localStorage.getItem('cr_fx'); return FX_NIVEIS.includes(v) ? v : 'auto'; } catch (x) { return 'auto'; } };
+const fxNivel = () => SISTEMA_PARADO() ? 'minimo' : fxEscolha() === 'auto' ? FX.auto : fxEscolha();
+const MOVE_OK = () => fxNivel() !== 'minimo';
+const COMETAS_OK = () => fxNivel() === 'completo';
+function aplicarFx() {
+  const n = fxNivel(), h = document.documentElement;
+  h.classList.toggle('fx-leve', n !== 'completo'); h.classList.toggle('fx-min', n === 'minimo'); h.dataset.fx = n;
+  if (n !== 'completo') document.querySelectorAll('.diagrama .cometa').forEach(g => g.remove());
+}
+function medirFluidez(tentativa = 0) {
+  if (FX.medindo || fxEscolha() !== 'auto' || SISTEMA_PARADO() || FX.auto === 'minimo' || !window.requestAnimationFrame || tentativa > 3) return;
+  FX.medindo = true;
+  let ini = 0, ant = 0, quadros = 0, longos = 0;
+  const passo = t => {
+    if (document.hidden || (ant && t - ant > 1000)) { FX.medindo = false; setTimeout(() => medirFluidez(tentativa + 1), 1500); return; }   // app em segundo plano: mede de novo
+    if (!ini) { ini = ant = t; requestAnimationFrame(passo); return; }
+    const dt = t - ant; ant = t; quadros++; if (dt > 50) longos++;
+    if (t - ini < 2500) { requestAnimationFrame(passo); return; }
+    FX.medindo = false;
+    const fps = quadros * 1000 / (t - ini), engasgos = longos / quadros, n = FX.auto;
+    FX.ultima = { fps: Math.round(fps), engasgos: Math.round(engasgos * 100) / 100, nivel: n };
+    const desce = n === 'completo' ? fps < 45 || engasgos > 0.1 : fps < 25 || engasgos > 0.25;
+    if (!desce || fxEscolha() !== 'auto') return;
+    FX.auto = n === 'completo' ? 'leve' : 'minimo';
+    try { localStorage.setItem('cr_fx_auto', JSON.stringify({ n: FX.auto, t: Date.now() })); } catch (x) {}
+    aplicarFx(); const nt = document.getElementById('efxNota'); if (nt) nt.textContent = notaEfeitos();
+    if (FX.auto === 'leve') setTimeout(() => medirFluidez(), 1200);
+  };
+  setTimeout(() => requestAnimationFrame(passo), 1200);
+}
+function notaEfeitos() {
+  if (SISTEMA_PARADO()) return 'O celular está com "Reduzir movimento" ligado: nada se mexe no app.';
+  const e = fxEscolha(), nome = { completo: 'Completo', leve: 'Leve', minimo: 'Mínimo' }[fxNivel()];
+  if (e === 'auto') return `O app mede se a tela roda liso e ajusta sozinho, como a qualidade do vídeo no Netflix. Agora: ${nome}.`;
+  return { completo: 'Todos os efeitos ligados.', leve: 'Sem o desfoque de vidro e sem o fundo em movimento. O ciclo continua com o fluxo.', minimo: 'Nada se mexe. Bom para celulares mais simples ou para economizar bateria.' }[e];
+}
+function blocoEfeitos() {
+  const e = fxEscolha(), ops = [['auto', 'Automático'], ['completo', 'Completo'], ['leve', 'Leve'], ['minimo', 'Mínimo']];
+  return `<div class="cartao efx"><h3>Efeitos visuais</h3><div class="seg" role="group" aria-label="Efeitos visuais">${ops.map(([v, t]) => `<button type="button" data-efx="${v}" aria-pressed="${e === v}">${t}</button>`).join('')}</div>
+    <p class="nota" id="efxNota">${notaEfeitos()}</p></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-efx]'); if (!b) return;
+  const v = b.dataset.efx;
+  try { if (v === 'auto') { localStorage.removeItem('cr_fx'); localStorage.removeItem('cr_fx_auto'); FX.auto = 'completo'; } else localStorage.setItem('cr_fx', v); } catch (x) {}
+  aplicarFx();
+  document.querySelectorAll('[data-efx]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  const nt = document.getElementById('efxNota'); if (nt) nt.textContent = notaEfeitos();
+  if (est.d) render();
+  if (v === 'auto') medirFluidez();
+});
+aplicarFx(); medirFluidez();
 // onda dourada no ponto do toque (botões, atalhos e abas)
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest && e.target.closest('.entrada-rapida button,.btn,.btn2,.aba:not(.mais),.acao,.atalho,.pilula,.ext-cic,.mm-t,.mm-falar');
@@ -1402,11 +1480,11 @@ function fluxo(d, cor, fatia, opts = {}) {
   return `<path class="rastro" d="${d}" stroke="${cor}" stroke-width="${w + 2}"/><path d="${d}" fill="none" stroke="${cor}" stroke-opacity=".35" stroke-width="${Math.max(1.2, w * .45)}" stroke-linecap="round" ${opts.seta ? `marker-end="url(#${opts.seta})"` : ''}/>
     ${vivo ? `<path class="fluxo" d="${d}" stroke="${cor}" stroke-width="${w}" stroke-dasharray="0.1 13.9" style="animation-duration:${dur}s"/>` : ''}`;
 }
-// Cometas que dão a volta no ciclo (SVG nativo; não são criados com "reduzir movimento")
+// Cometas que dão a volta no ciclo (SVG nativo; só no nível Completo de efeitos)
 function cometas(d, cor, fatia, n0) {
-  if (!MOVE_OK() || !(fatia > 0.004)) return '';
+  if (!COMETAS_OK() || !(fatia > 0.004)) return '';
   const f = Math.min(1, fatia), dur = +Math.max(2.4, 7 - f * 9).toFixed(2), n = n0 || (1 + Math.min(2, Math.round(f * 10)));
-  return Array.from({ length: n }, (_, i) => `<g><circle r="7" fill="${cor}" opacity=".22"/><circle r="2.8" fill="#FFF3DC"/>
+  return Array.from({ length: n }, (_, i) => `<g class="cometa"><circle r="7" fill="${cor}" opacity=".22"/><circle r="2.8" fill="#FFF3DC"/>
     <animateMotion dur="${dur}s" begin="-${(i * dur / n).toFixed(2)}s" repeatCount="indefinite" path="${d}" rotate="auto"/>
     <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.9;1" dur="${dur}s" begin="-${(i * dur / n).toFixed(2)}s" repeatCount="indefinite"/></g>`).join('');
 }
@@ -2791,6 +2869,7 @@ function abrirSaude() {
         <li><span class="t">Contas fixas<small>${c.fixas.length ? esc(c.fixas.map(x => x.nome).join(', ')) : 'nenhuma'}</small></span></li>
         <li><span class="t">Meta de investimento<small>${pct(est.d.ciclo ? est.d.ciclo.meta : c.meta)} da receita</small></span></li></ul></div>
       <p class="nota">Sem banco conectado: os lançamentos são feitos aqui no app. Os salários previstos entram sozinhos todo dia às 6h.</p>
+      ${blocoEfeitos()}
       <button class="btn" type="button" id="bcfg">Ajustar configuração</button>
       <button class="btn claro" type="button" id="bquem">Trocar quem está usando este celular</button>
       ${contaOn() && localStorage.getItem('cr_conta_user') ? `${localStorage.getItem('cr_papel') ? '' : '<button class="btn claro" type="button" id="bconv">Usar em casal: convidar</button>'}
@@ -2816,7 +2895,8 @@ function abrirSaude() {
       return `<li><span class="marca ${cls}">${svg(cls === 'ok' ? 'okI' : 'alerta')}</span><span class="t">${esc(f)}<small>${d ? dataBr(d) + (dias === 0 ? ' (hoje)' : dias === 1 ? ' (ontem)' : ' (' + dias + ' dias atrás)') : 'nenhum ainda'}</small></span></li>`;
     }).join('')}</ul></div>
     <p class="nota">Última sincronização: ${esc(s.ultimaSync || est.d.ultimaSync || '—')}. Os bancos são lidos às 7h e às 21h.</p>
-    ${g.cls === 'neg' ? `<p class="nota">Para reconectar: abram o Meu Pluggy com a conta da Adna, entrem no banco marcado em vermelho e refaçam o login. Na próxima sincronização volta ao normal.</p>` : ''}`;
+    ${g.cls === 'neg' ? `<p class="nota">Para reconectar: abram o Meu Pluggy com a conta da Adna, entrem no banco marcado em vermelho e refaçam o login. Na próxima sincronização volta ao normal.</p>` : ''}
+    ${blocoEfeitos()}`;
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
   mostrarFolha('Saúde dos dados');
 }
