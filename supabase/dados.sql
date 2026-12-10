@@ -272,3 +272,16 @@ create policy "do meu espaço" on public.pluggy_regras for select to authenticat
 revoke all on public.pluggy_regras from anon;
 revoke insert, update, delete on public.pluggy_regras from authenticated;
 grant select on public.pluggy_regras to authenticated;
+
+-- Permissões do servidor (10/12/2026). A função pluggy entra com a chave do servidor (papel service_role).
+-- Neste projeto esse papel não recebeu leitura e gravação nas tabelas ("permission denied for table
+-- pluggy_itens" no primeiro teste): dar só o que a função usa. O service_role já ignora o RLS.
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant usage on schema public to service_role;
+    grant select on public.membros, public.categorias, public.cartoes, public.receitas_fixas, public.pluggy_regras to service_role;
+    grant select, update on public.pluggy_itens to service_role;
+    grant select, insert on public.compras to service_role;
+    grant select, insert, update, delete on public.lancamentos to service_role;
+  end if;
+end $$;

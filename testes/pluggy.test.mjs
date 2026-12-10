@@ -44,6 +44,8 @@ await db.exec(`
   grant usage on schema public to authenticated, anon;
 `);
 await db.exec(sql('contas.sql'));
+// o papel do servidor como no Supabase: ignora o RLS, mas só usa as tabelas que dados.sql libera
+await db.exec('create role service_role bypassrls');
 await db.exec(sql('dados.sql'));
 const UID = '00000000-0000-0000-0000-0000000000a1';
 await db.exec(`insert into auth.users values ('${UID}', 'ana@ficticio');
@@ -152,7 +154,11 @@ async function fetchFalso(url, op) {
 }
 
 // ---------------------------------------------------------------- 1ª rodada
-const srv = clienteLocal(db, null);
+const srv = clienteLocal(db, 'servidor');
+const pode = async (t, p) => (await db.query(`select has_table_privilege('service_role', 'public.${t}', '${p}') as v`)).rows[0].v;
+ok(await pode('membros', 'select') && await pode('pluggy_itens', 'update') && await pode('lancamentos', 'delete') && await pode('compras', 'insert'),
+  'o servidor tem permissão nas tabelas que a função usa');
+ok(!(await pode('membros', 'insert')) && !(await pode('config', 'select')) && !(await pode('pluggy_itens', 'delete')), 'e só nelas (nada além do necessário)');
 const cliente = S.clientePluggy('id-teste', 'segredo-teste', fetchFalso);
 const r1 = await S.sincronizarEspaco({ db: srv, cliente, espacoId: 1, agora: AGORA });
 const todas = async () => (await db.query(`select coalesce(json_agg(x order by data, descricao), '[]') as j from lancamentos x`)).rows[0].j;
