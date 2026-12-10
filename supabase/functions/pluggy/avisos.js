@@ -34,19 +34,36 @@ export const destinatarios = cfg => String((cfg && cfg.emails) || '').split(/[\s
 
 // ---------------------------------------------------------------- resumo da semana (montarResumo_)
 // d: o que montarDados() devolve; hoje: "AAAA-MM-DD" em São Paulo.
+// Mesma conta da planilha, com uma diferença pedida pelo Gabriel em 10/12/2026: "Fora do ciclo"
+// (transferências, reembolsos, o que já foi conciliado) e Investimento aparecem à parte e não entram
+// nas despesas, no "cabe por dia" nem nas maiores categorias.
+export const CICLOS_DESPESA = ['Padrão de vida', 'Eu mereço', 'Alavancagem', 'A classificar'];
 export function montarResumo(d, hoje) {
   const zero = hoje, ini = somaDias(hoje, -7), mesAtual = hoje.slice(0, 7);
   const sinal = l => (l.tipo === 'Despesa' ? 1 : l.tipo === 'Estorno' ? -1 : 0);
-  let semana = 0, mes = 0, nSemana = 0;
-  const porCat = {};
+  const grupo = l => (l.ciclo === 'Fora do ciclo' ? 'fora' : l.ciclo === 'Investimento' ? 'invest' : 'ciclo');
+  const sem = { ciclo: 0, fora: 0, invest: 0 }, nSem = { ciclo: 0, fora: 0, invest: 0 };
+  const mesG = { ciclo: 0, fora: 0, invest: 0 }, nMes = { ciclo: 0, fora: 0, invest: 0 };
+  const porCat = {}, porCiclo = {};
+  let aClassificar = 0;
   (d.extrato || []).forEach(l => {
     const s = sinal(l); if (!s) return;
-    const v = s * l.valor;
-    if (l.data >= ini && l.data < zero) { semana += v; nSemana++; }
-    if (l.comp === mesAtual) { mes += v; const c = l.cat || 'Outros'; porCat[c] = (porCat[c] || 0) + v; }
+    const v = s * l.valor, g = grupo(l);
+    if (l.data >= ini && l.data < zero) { sem[g] += v; nSem[g]++; }
+    if (l.comp === mesAtual) {
+      mesG[g] += v; nMes[g]++;
+      if (g === 'ciclo') {
+        const c = l.cat || 'Outros'; porCat[c] = (porCat[c] || 0) + v;
+        const k = CICLOS_DESPESA.includes(l.ciclo) ? l.ciclo : 'A classificar';
+        porCiclo[k] = (porCiclo[k] || 0) + v;
+        if (k === 'A classificar' && l.tipo === 'Despesa') aClassificar++;
+      }
+    }
   });
-  semana = r2(semana); mes = r2(mes);
+  const semana = r2(sem.ciclo), semanaFora = r2(sem.fora), semanaInvest = r2(sem.invest), nSemana = nSem.ciclo, nSemanaFora = nSem.fora;
+  const mes = r2(mesG.ciclo), mesFora = r2(mesG.fora), mesInvest = r2(mesG.invest), nMesFora = nMes.fora;
   const top = Object.entries(porCat).map(([c, v]) => [c, r2(v)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const ciclos = CICLOS_DESPESA.filter(c => porCiclo[c]).map(c => [c, r2(porCiclo[c])]);
 
   // previsão do mês: total de receitas previsto e aporte mínimo (aba Previsão)
   const pm = (d.meses || []).find(m => m.mes === mesAtual) || {};
@@ -56,7 +73,7 @@ export function montarResumo(d, hoje) {
   const sobra = renda - aporte - mes;
   const porDia = renda ? r2(sobra / diasFalta) : null;
 
-  // cartões: fatura do mês ÷ limite (a planilha só olhava os dois primeiros; aqui, todos)
+  // cartões: fatura do mês ÷ limite (a fatura é a conta real a pagar: inclui tudo; a planilha só olhava os dois primeiros)
   const cm = ((d.cartoes && d.cartoes.meses) || []).find(x => x.mes === mesAtual) || { porCartao: [] };
   const cartoes = ((d.config && d.config.cartoes) || []).map((c, i) => {
     const f = r2(((cm.porCartao || [])[i] || {}).fatura || 0), l = +c.limite || 0, p = l ? f / l : null;
@@ -70,12 +87,21 @@ export function montarResumo(d, hoje) {
   const periodo = ddmm(ini) + ' a ' + ddmm(somaDias(zero, -1));
   const assunto = '💰 Resumo da semana (' + periodo + '): ' + brl(semana) + ' de despesas';
   const pct = c => (c.p !== null ? ' (' + Math.round(c.p * 100) + '% do limite)' : '');
+  const lanc = n => n + (n === 1 ? ' lançamento' : ' lançamentos');
+  const FORA = 'Fora do ciclo (já conciliado)';
+  const nomeCiclo = c => (c === 'A classificar' && aClassificar ? c + ' (' + lanc(aClassificar) + ' para classificar no app)' : c);
 
   const texto = [
     titulo + ' — semana de ' + periodo, '',
-    'Despesas da semana: ' + brl(semana) + ' (' + nSemana + ' lançamentos)',
+    'Despesas da semana: ' + brl(semana) + ' (' + lanc(nSemana) + ')',
+    ...(nSemanaFora ? [FORA + ': ' + brl(semanaFora) + ' (' + lanc(nSemanaFora) + ')'] : []),
+    ...(semanaInvest ? ['Investido na semana: ' + brl(semanaInvest)] : []), '',
     'Despesas do mês até agora: ' + brl(mes) + (renda ? ' de ' + brl(renda) + ' de receita prevista' : ''),
     statusDia + (porDia !== null ? ' (' + diasFalta + ' dias até o fim do mês)' : ''), '',
+    'Despesas do mês por ciclo:',
+    ...ciclos.map(([c, v]) => '  ' + nomeCiclo(c) + ': ' + brl(v)),
+    ...(mesInvest ? ['  Investimento: ' + brl(mesInvest)] : []),
+    ...(nMesFora ? ['  ' + FORA + ': ' + brl(mesFora)] : []), '',
     'Maiores despesas do mês:',
     ...top.map(([c, v], i) => '  ' + (i + 1) + '. ' + c + ': ' + brl(v)), '',
     'Cartões (fatura do mês ÷ limite):',
@@ -83,22 +109,29 @@ export function montarResumo(d, hoje) {
     'App: ' + APP_URL,
   ].join('\n');
 
+  const cinza = t => '<div style="font-size:11px;color:#6B7280;margin-top:2px">' + t + '</div>';
+  const linhaCiclo = (c, v, cor) => '<tr><td style="padding:4px 0;color:' + (cor || '#111827') + '">' + esc(c) + '</td><td style="padding:4px 0;text-align:right;color:' + (cor || '#111827') + '"><b>' + brl(v) + '</b></td></tr>';
   const html = '<div style="font-family:Arial,sans-serif;max-width:560px;color:#111827">'
     + '<div style="background:#17324D;color:#fff;padding:14px 18px;font-size:18px;font-weight:bold">' + esc(titulo) + '</div>'
     + '<div style="background:#24496E;color:#E5E7EB;padding:6px 18px;font-size:12px">Semana de ' + periodo + '</div>'
     + '<table style="width:100%;border-collapse:collapse;margin:12px 0"><tr>'
-    + '<td style="background:#F3F4F6;padding:12px;text-align:center"><div style="font-size:11px;color:#4B5563">DESPESAS DA SEMANA</div><div style="font-size:20px;font-weight:bold;color:#D93025">' + brl(semana) + '</div></td>'
+    + '<td style="background:#F3F4F6;padding:12px;text-align:center;vertical-align:top"><div style="font-size:11px;color:#4B5563">DESPESAS DA SEMANA</div><div style="font-size:20px;font-weight:bold;color:#D93025">' + brl(semana) + '</div>'
+    + cinza(lanc(nSemana)) + (nSemanaFora ? cinza('+ ' + brl(semanaFora) + ' fora do ciclo (já conciliado)') : '') + '</td>'
     + '<td style="width:8px"></td>'
-    + '<td style="background:#F3F4F6;padding:12px;text-align:center"><div style="font-size:11px;color:#4B5563">DESPESAS DO MÊS</div><div style="font-size:20px;font-weight:bold;color:#17324D">' + brl(mes) + '</div>'
-    + (renda ? '<div style="font-size:11px;color:#6B7280">de ' + brl(renda) + ' de receita prevista</div>' : '') + '</td></tr></table>'
+    + '<td style="background:#F3F4F6;padding:12px;text-align:center;vertical-align:top"><div style="font-size:11px;color:#4B5563">DESPESAS DO MÊS</div><div style="font-size:20px;font-weight:bold;color:#17324D">' + brl(mes) + '</div>'
+    + (renda ? cinza('de ' + brl(renda) + ' de receita prevista') : '') + '</td></tr></table>'
     + '<div style="padding:10px 14px;font-weight:bold;background:' + (porDia === null ? '#E8F0FE' : porDia < 0 ? '#FCE8E6' : '#E6F4EA') + '">' + statusDia + '</div>'
+    + '<p style="margin:14px 0 4px;font-weight:bold">Despesas do mês por ciclo</p><table style="width:100%;border-collapse:collapse;font-size:14px">'
+    + ciclos.map(([c, v]) => linhaCiclo(nomeCiclo(c), v)).join('')
+    + (mesInvest ? linhaCiclo('Investimento', mesInvest, '#1E8E3E') : '')
+    + (nMesFora ? '<tr><td colspan="2" style="border-top:1px solid #E5E7EB;padding:0"></td></tr>' + linhaCiclo(FORA, mesFora, '#6B7280') : '') + '</table>'
     + '<p style="margin:14px 0 4px;font-weight:bold">Maiores despesas do mês</p><ol style="margin:0">'
     + top.map(([c, v]) => '<li>' + esc(c) + ': <b>' + brl(v) + '</b></li>').join('') + '</ol>'
     + '<p style="margin:14px 0 4px;font-weight:bold">Cartões</p>'
     + cartoes.map(c => '<div>' + c.cor + ' ' + esc(c.n) + ': <b>' + brl(c.f) + '</b>' + pct(c) + '</div>').join('')
     + '<p style="margin-top:16px"><a href="' + APP_URL + '">Abrir o app</a></p></div>';
 
-  return { assunto, texto, html, numeros: { semana, nSemana, mes, top, renda, aporte, diasFalta, porDia, cartoes } };
+  return { assunto, texto, html, numeros: { semana, nSemana, semanaFora, nSemanaFora, semanaInvest, mes, mesFora, mesInvest, ciclos, aClassificar, top, renda, aporte, diasFalta, porDia, cartoes } };
 }
 
 // ---------------------------------------------------------------- pague-se primeiro (avisoPagueSe_)
