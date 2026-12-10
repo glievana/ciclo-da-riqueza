@@ -3,11 +3,17 @@
 // e maybeSingle, e rpc(função). Cada pedido roda como a pessoa logada (role authenticated e
 // auth.uid() = uid), então o RLS de supabase/dados.sql vale como no Supabase de verdade.
 // Responde como a API: { data, error }, datas em texto e números em número.
-// uid = null: roda como o servidor (chave de serviço, sem RLS), como a Edge Function da Pluggy.
+// uid = null: roda como dono do banco (para preparar os dados do teste).
+// uid = 'servidor': roda como o papel service_role (chave de serviço: ignora o RLS, mas precisa das
+// permissões de cada tabela), como a Edge Function da Pluggy no Supabase.
 export function clienteLocal(db, uid) {
   const ident = s => '"' + String(s).replace(/"/g, '""') + '"';
   const comoUsuario = async (texto, params) => {
     if (uid == null) return db.query(texto, params);
+    if (uid === 'servidor') {
+      await db.exec('set role service_role');
+      try { return await db.query(texto, params); } finally { await db.exec('reset role'); }
+    }
     await db.exec(`set role authenticated; set app.uid = '${uid}'`);
     try { return await db.query(texto, params); } finally { await db.exec('reset role'); }
   };
