@@ -45,7 +45,8 @@ await db.exec(`
   insert into categorias(espaco_id, nome, tipo, ciclo_padrao) values
     (1, 'Mercado', 'Despesa', 'Padrão de vida'), (1, 'Restaurante/Delivery', 'Despesa', 'Eu mereço'), (1, 'Farmácia/Saúde', 'Despesa', 'Padrão de vida'),
     (1, 'Moradia', 'Despesa', 'Padrão de vida'), (1, 'Vestuário/Beleza', 'Despesa', 'Eu mereço'),
-    (1, 'Salário (ele)', 'Receita', 'Receita'), (1, 'Salário (ela)', 'Receita', 'Receita'), (1, 'Outras receitas', 'Receita', 'Receita');
+    (1, 'Salário (ele)', 'Receita', 'Receita'), (1, 'Salário (ela)', 'Receita', 'Receita'), (1, 'Outras receitas', 'Receita', 'Receita'),
+    (1, 'Transferências', 'Despesa', 'Fora do ciclo'), (1, 'Investimentos', 'Despesa', 'Investimento');
   insert into previsao(espaco_id, categoria, mes, valor) values (1, 'Salário (ele)', 'base', 4800), (1, 'Salário (ela)', 'base', 3200);
   insert into lancamentos(espaco_id, data, descricao, categoria, tipo, forma, valor, fatura, competencia, ciclo, origem) values
     (1, '2026-12-08', 'Mercado Bom Preço', 'Mercado', 'Despesa', 'Pix/Conta', 300, null, '2026-12', 'Padrão de vida', 'banco'),
@@ -53,6 +54,9 @@ await db.exec(`
     (1, '2026-12-12', 'Estorno da loja', 'Vestuário/Beleza', 'Estorno', 'Cartão Roxo', 30, '2026-12', '2026-12', 'Eu mereço', 'banco'),
     (1, '2026-12-13', 'Farmácia', 'Farmácia/Saúde', 'Despesa', 'Pix/Conta', 120, null, '2026-12', 'Padrão de vida', 'banco'),
     (1, '2026-12-14', 'Padaria', 'Mercado', 'Despesa', 'Pix/Conta', 20, null, '2026-12', 'Padrão de vida', 'manual'),
+    -- fora do ciclo (transferência já conciliada) e investimento: aparecem à parte, fora das despesas
+    (1, '2026-12-09', 'Pix para a conta da Ana', 'Transferências', 'Despesa', 'Pix/Conta', 1000, null, '2026-12', 'Fora do ciclo', 'banco'),
+    (1, '2026-12-11', 'Aporte no Tesouro', 'Investimentos', 'Despesa', 'Pix/Conta', 600, null, '2026-12', 'Investimento', 'manual'),
     (1, '2026-12-01', 'Aluguel', 'Moradia', 'Despesa', 'Boleto', 1500, null, '2026-12', 'Padrão de vida', 'manual'),
     (1, '2026-11-28', 'Roupa', 'Vestuário/Beleza', 'Despesa', 'Cartão Roxo', 200, '2026-12', '2026-12', 'Eu mereço', 'banco'),
     (1, '2026-11-20', 'Mercado do mês', 'Mercado', 'Despesa', 'Cartão Laranja', 400, '2026-12', '2026-12', 'Padrão de vida', 'banco'),
@@ -108,6 +112,11 @@ const lar = n.cartoes.find(c => c.n === 'Laranja'), rox = n.cartoes.find(c => c.
 ok(lar && lar.f === 400 && lar.cor === '🟢' && rox && rox.f === 170 && rox.cor === '🟡', 'cartões: fatura de dezembro ÷ limite, com a cor (Laranja 20% verde, Roxo 85% amarelo)');
 ok(R.assunto === '💰 Resumo da semana (07/12 a 13/12): R$ 470,00 de despesas', 'assunto: ' + R.assunto);
 ok(R.texto.includes('Ainda cabem R$ 277,22 por dia (18 dias até o fim do mês)') && R.texto.includes('Laranja: R$ 400,00 (20% do limite)') && R.texto.includes('Resumo financeiro do casal'), 'texto do e-mail com o que cabe por dia e os cartões');
+ok(n.semanaFora === 1000 && n.nSemanaFora === 1 && n.semanaInvest === 600 && n.mesFora === 1000 && n.mesInvest === 600,
+  'fora do ciclo (R$ 1.000) e investimento (R$ 600) contados à parte, sem mudar as despesas, o "cabe por dia" nem as maiores categorias');
+ok(JSON.stringify(n.ciclos) === '[["Padrão de vida",2340],["Eu mereço",170]]', 'despesas do mês por ciclo: Padrão de vida R$ 2.340 e Eu mereço R$ 170 (somam as despesas do mês)');
+ok(R.texto.includes('Fora do ciclo (já conciliado): R$ 1.000,00 (1 lançamento)') && R.texto.includes('Investido na semana: R$ 600,00') && R.texto.includes('  Investimento: R$ 600,00')
+  && R.html.includes('+ R$ 1.000,00 fora do ciclo (já conciliado)'), 'o e-mail mostra o fora do ciclo como já conciliado e o investimento separado');
 ok(!/gasto/i.test(R.texto + R.html), 'linguagem do app: despesa e receita, nunca "gasto"');
 ok(!R.texto.includes('Carla') && !R.texto.includes('999'), 'nada do outro espaço entra no resumo');
 
