@@ -739,9 +739,21 @@ async function buscar() {
   if (!j.ok) throw new Error(j.erro === 'chave' ? 'chave' : j.erro || 'Falha ao ler a planilha');
   return ajustarParcelas(j.dados);
 }
+// Lendo do Supabase com banco conectado, o Atualizar também pede ao servidor (Edge Function "pluggy")
+// para ler os bancos agora. Se o banco falhar, os números aparecem do mesmo jeito, com um aviso.
+async function sincronizarBancos() {
+  try {
+    const sb = await supa();
+    const { data, error } = await sb.functions.invoke('pluggy', { body: {} });
+    if (error) throw error;
+    return data && data.ok === false ? ((data.res || []).map(r => r.msg).find(Boolean) || data.erro || 'erro no banco') : '';
+  } catch (x) { return x.message || 'sem conexão'; }
+}
 async function carregar(manual, silencioso) {
   const m = $('main'); if (m && !silencioso) m.classList.add('carregando');
+  let avisoBanco = '';
   try {
+    if (manual && fonteSupabase() && est.d && est.d.config && est.d.config.pluggy) avisoBanco = await sincronizarBancos();
     const d = await buscar();
     if (silencioso && (gravando || filaGrava.length)) return;   // chegou dado velho enquanto ainda grava: espera a próxima
     est.d = d; try { localStorage.setItem(LS.dados, JSON.stringify(d)); } catch (x) {}
@@ -750,7 +762,7 @@ async function carregar(manual, silencioso) {
     if (!$('#main')) montar();
     if (!est.per || est.mesVisto !== d.mesAtual || (est.per !== 'ano' && !d.meses.some(x => x.mes === est.per))) est.per = d.mesAtual;
     est.mesVisto = d.mesAtual;
-    render(); if (manual) toast('Atualizado');
+    render(); if (manual) toast(avisoBanco ? 'Atualizado, mas os bancos não responderam: ' + avisoBanco : 'Atualizado');
     if (!est.linkFeito) { est.linkFeito = true; abrirPeloLink(); }
   } catch (e) {
     if (e.message === 'chave') { sair(); return; }

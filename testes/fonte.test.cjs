@@ -28,11 +28,15 @@ const ok = (cond, msg, det) => { console.log((cond ? '  ok   ' : '  FALHA ') + m
     const ctx = await b.newContext({ ...devices['iPhone 14 Pro'] }); const p = await ctx.newPage();
     await p.clock.setFixedTime(new Date(HOJE));
     await ctx.addInitScript(f => { localStorage.setItem('cr_chave', 'chave-ficticia'); localStorage.setItem('cr_nome', 'Ana'); localStorage.setItem('cr_resp', 'Ela'); if (f) localStorage.setItem('cr_fonte', f); }, fonte);
-    const pedidos = { planilhaGet: 0, planilhaPost: 0, tabelas: new Set(), gravacoes: [] };
+    const pedidos = { planilhaGet: 0, planilhaPost: 0, tabelas: new Set(), gravacoes: [], pluggy: 0 };
     await p.route('**/*', r => {
       const q = r.request(), u = q.url();
       if (u.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js')) return r.fulfill({ path: umd, contentType: 'text/javascript' });
       const t = (u.match(/supabase\.co\/rest\/v1\/([a-z_]+)/) || [])[1];
+      if (u.includes('/functions/v1/pluggy')) {   // com os cabeçalhos CORS que a função devolve
+        const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-sync-segredo', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+        if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors, body: 'ok' });
+        pedidos.pluggy++; return r.fulfill({ headers: cors, contentType: 'application/json', body: '{"ok":true,"res":[{"ok":true,"msg":"OK"}]}' }); }
       if (u.includes('/rest/v1/rpc/meus_espacos')) return r.fulfill({ contentType: 'application/json', body: '[1]' });
       if (t && q.method() !== 'GET') { pedidos.gravacoes.push({ tabela: t, metodo: q.method(), corpo: JSON.parse(q.postData() || 'null') }); return r.fulfill({ status: 201, contentType: 'application/json', body: '' }); }
       if (t) { pedidos.tabelas.add(t); const linhas = t === 'config' ? [F.config] : F[t] || []; return r.fulfill({ contentType: 'application/json', body: JSON.stringify(linhas) }); }
@@ -56,8 +60,15 @@ const ok = (cond, msg, det) => { console.log((cond ? '  ok   ' : '  FALHA ') + m
       const l = { tipo: 'Despesa', valor: 42.5, desc: 'Teste fonte', cat: 'Mercado', ciclo: 'Padrão de vida', resp: 'Ela', forma: 'Cartão Inter', data: '2026-12-28' };
       try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: chave(), acao: 'lancar', l }) }); return await r.json(); } catch (e) { return { ok: false, erro: e.message }; }
     });
+    // Atualizar sem banco conectado e depois com banco conectado (a Edge Function "pluggy" só é chamada lendo do Supabase)
+    await p.evaluate(() => document.querySelector('#sync').click()); await p.waitForTimeout(1200);
+    const pluggySem = pedidos.pluggy;
+    // o relógio do teste está parado: sem isto, a proteção contra toque duplo (450 ms) engoliria o 2º toque
+    await p.evaluate(() => { est.d.config = Object.assign({}, est.d.config || {}, { pluggy: true }); toqueUlt = null; });
+    await p.evaluate(() => document.querySelector('#sync').click()); await p.waitForTimeout(1500);
+    const toastFim = await p.textContent('#toast'), toastTxt = toastFim !== 'Atualizado';
     await ctx.close();
-    return { textos, erros, pedidos, gravou };
+    return { textos, erros, pedidos, gravou, pluggySem, toastTxt, toastFim };
   }
 
   console.log('fonte');
@@ -75,6 +86,8 @@ const ok = (cond, msg, det) => { console.log((cond ? '  ok   ' : '  FALHA ') + m
   ok(linha && linha.espaco_id === 1 && linha.descricao === 'Teste fonte' && linha.valor === 42.5 && linha.competencia === '2027-02' && linha.ciclo === 'Padrão de vida',
     'o lançamento vai para a tabela do Supabase, com a competência da fatura do Inter (fev/27)', JSON.stringify(sb.pedidos.gravacoes));
   ok(pl.gravou.ok === true && pl.pedidos.planilhaPost === 1 && !pl.pedidos.gravacoes.length, 'lendo da planilha, a gravação continua indo para a planilha');
+  ok(sb.pluggySem === 0 && sb.pedidos.pluggy === 1 && !sb.toastTxt, 'Atualizar lendo do Supabase com banco conectado pede a leitura dos bancos ao servidor (sem banco, não pede)', sb.pluggySem + '/' + sb.pedidos.pluggy + ' ' + sb.toastFim);
+  ok(pl.pedidos.pluggy === 0, 'lendo da planilha, o Atualizar não chama o servidor (a planilha continua sincronizando sozinha)');
   await b.close(); srv.close();
   console.log(falhas ? `fonte: ${falhas} falha(s)` : 'fonte: tudo certo');
   process.exit(falhas ? 1 : 0);

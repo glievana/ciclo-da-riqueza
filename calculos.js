@@ -238,8 +238,11 @@
     const receitaCats = cats ? cats.filter(c => c.tipo === 'Receita').map(c => c.nome) : RECEITAS_PADRAO.slice();
 
     // ---- saúde da conexão com o banco
+    // (gravada pela Edge Function "pluggy"; a tela espera datas "dd/mm/aaaa hh:mm" no horário de São Paulo, como a aba Pluggy)
     const itens = fonte.pluggy_itens || [];
-    const ultimaSync = itens.reduce((a, i) => (i.ultima_sync && String(i.ultima_sync) > a ? String(i.ultima_sync) : a), '');
+    const horaSP = v => { if (!v) return ''; const p = Object.fromEntries(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(v)).map(x => [x.type, x.value])); return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`; };
+    const ultimoItem = itens.reduce((a, i) => (i.ultima_sync && (!a || String(i.ultima_sync) > String(a.ultima_sync)) ? i : a), null);
+    const ultimaSync = ultimoItem ? horaSP(ultimoItem.ultima_sync) + '  ' + (ultimoItem.mensagem || '') : '';
     const ultimoPorForma = {};
     L.filter(l => l.pluggy_id).forEach(l => { if (!ultimoPorForma[l.forma] || l.data > ultimoPorForma[l.forma]) ultimoPorForma[l.forma] = l.data; });
 
@@ -256,7 +259,7 @@
       recentes: extrato.slice(0, 80), extrato, receitas: L.filter(l => l.tipo === 'Receita').sort(ordem).map(paraApp),
       ciclo: { meta, meses: cicloMeses, acumulado: acum },
       fila: { itens: filaItens, total: filaItens.length, aprendido },
-      saude: { ultimaSync, conexoes: itens.map(i => ({ banco: i.banco, forma: i.forma, status: i.status, ultimaSync: i.ultima_sync, desde: i.controlar_desde })), contas: [], ultimoPorForma },
+      saude: { ultimaSync, conexoes: itens.map(i => ({ banco: i.banco, forma: i.forma, status: i.status || '', detalhe: i.detalhe || '', leitura: horaSP(i.lido_em), proxima: horaSP(i.proxima_leitura), ultimaSync: i.ultima_sync, desde: i.controlar_desde })), contas: [], ultimoPorForma },
       config: { pronto: !!cfg.pronto, pessoas: cfg.pessoas || [], meta, emails: cfg.emails || '', pluggy: itens.length > 0,
         fixas: fixasCad.map(f => ({ nome: f.nome, cat: f.categoria, dia: f.dia, valor: num(f.valor) })),
         salarios: (fonte.receitas_fixas || []).filter(r => r.ativa !== false).map(r => ({ pessoa: r.pessoa, desc: r.descricao, dia: r.dia, valor: num(r.valor) })),
