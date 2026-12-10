@@ -231,3 +231,44 @@ revoke insert, update, delete on public.pluggy_itens from authenticated;
 
 -- ---------------------------------------------------------------- conferência
 -- select table_name from information_schema.tables where table_schema = 'public' order by 1;
+
+-- ================================================================ PLUGGY NO SUPABASE (10/12/2026)
+-- A sincronização com os bancos sai do Apps Script da planilha e vai para a Edge Function "pluggy"
+-- (supabase/functions/pluggy). Ela grava com a chave do servidor; o app só lê estas tabelas.
+
+-- Estado de cada conexão, como a aba Pluggy mostrava (linhas 20+ e B10)
+alter table public.pluggy_itens add column if not exists responsavel text;            -- conta corrente: Responsável dos lançamentos ("Ele", "Ela"); cartão é sempre "Casal"
+alter table public.pluggy_itens add column if not exists pessoa text;                 -- dono da conta ("Gabriel"): o salário dele só é procurado nela
+alter table public.pluggy_itens add column if not exists importar_desde date;         -- dia exato em que começa a importar (antes disso, lançado à mão)
+alter table public.pluggy_itens add column if not exists detalhe text;                -- executionStatus da Pluggy (SUCCESS, LOGIN_ERROR…)
+alter table public.pluggy_itens add column if not exists lido_em timestamptz;         -- quando a Pluggy leu o banco pela última vez
+alter table public.pluggy_itens add column if not exists proxima_leitura timestamptz;
+alter table public.pluggy_itens add column if not exists mensagem text;               -- resultado da última sincronização
+
+-- Texto do extrato que identifica cada salário (na planilha, Previsão!F38:F45): o crédito do banco
+-- que contém esse texto substitui a receita prevista do mês.
+alter table public.receitas_fixas add column if not exists padrao text;
+
+-- Regras de cada espaço para o que vem do banco (na planilha, ficavam no código do Apps Script):
+--   ignorar:   saída da conta corrente que não é despesa (transferência entre o casal, aplicação…)
+--   fixa:      saída que é uma conta conhecida: troca descrição, categoria e forma de pagamento
+--   categoria: palavra do estabelecimento → categoria (vale antes das regras gerais)
+-- padrao é uma expressão regular, comparada com a descrição em maiúsculas.
+create table if not exists public.pluggy_regras (
+  id         bigint generated always as identity primary key,
+  espaco_id  bigint not null references public.espacos(id) on delete cascade,
+  acao       text   not null check (acao in ('ignorar', 'fixa', 'categoria')),
+  padrao     text   not null check (length(padrao) between 1 and 300),
+  categoria  text,
+  descricao  text,
+  forma      text,
+  ordem      int    not null default 0
+);
+create index if not exists pluggy_regras_espaco on public.pluggy_regras(espaco_id, ordem);
+alter table public.pluggy_regras enable row level security;
+drop policy if exists "do meu espaço" on public.pluggy_regras;
+create policy "do meu espaço" on public.pluggy_regras for select to authenticated
+  using (espaco_id in (select public.meus_espacos()));
+revoke all on public.pluggy_regras from anon;
+revoke insert, update, delete on public.pluggy_regras from authenticated;
+grant select on public.pluggy_regras to authenticated;
