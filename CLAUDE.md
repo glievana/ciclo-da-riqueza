@@ -23,7 +23,8 @@ Em uso hoje: Gabriel e Adna (piloto fundador) e os mentorados do Alcionei (desde
 | Peça | Onde | Observação |
 |---|---|---|
 | App (PWA) | `index.html` (arquivo único: HTML, CSS e JS) | `demo.js` gera os casais fictícios do modo demonstração (`?demo=ruim` / `?demo=otimo`) |
-| Cache do app | `sw.js` | **Subir a versão `cr-vNN` a cada publicação** (hoje `cr-v51`); a estratégia é rede primeiro |
+| Cálculos | `calculos.js` | As fórmulas da planilha modelo (Ciclo, Painel, Cartões, Previsão, Investimentos) em JavaScript. `montarDados()` monta o mesmo `j.dados` da planilha a partir das tabelas do Supabase; `lerSupabase()` lê as tabelas; `gravarSupabase()` recebe os mesmos pedidos `{ acao }` que iam para o Apps Script e grava nas tabelas. Só é carregado com `?fonte=supabase` |
+| Cache do app | `sw.js` | **Subir a versão `cr-vNN` a cada publicação** (hoje `cr-v53`; estava parado em v49 nas publicações v50 e v51); a estratégia é rede primeiro |
 | Termos e privacidade | `termos.html` | Versão de aceite `TERMOS_VERSAO = '1.0'` no `index.html`. Subir a versão obriga todos a aceitar de novo: só com aprovação do Alcionei |
 | Login e contas | Supabase `ciclo-da-riqueza` (região São Paulo, plano Pro), `supabase/contas.sql` | Tabelas `espacos`, `membros`, `convites`, `aceites`, `fila_espera`; o app só usa as funções `meu_espaco`, `criar_convite`, `ver_convite`, `aceitar_convite`, `registrar_aceite`, `pessoas_do_espaco` |
 | Dados financeiros (hoje) | Uma **planilha Google por espaço**, com Apps Script implantado como App da Web | O app chama `API?k=<chave>` (GET = ler tudo) e POST com `acao`: `lancar`, `lancarLote`, `editar`, `editarLote`, `excluir`, `classificar`, `confirmar`, `configurar`, `cartoes`, `meta`, `login`. O código do Apps Script **não está neste repositório** |
@@ -39,7 +40,11 @@ Troca de senha: o modelo de e-mail "Reset password" do Supabase aponta para `{{ 
 Objetivo: tirar as contas do Apps Script (cada planilha tem uma cópia do código e cada correção precisa ser repetida) e acabar com o limite de o app só ver os lançamentos recentes.
 
 1. **Tabelas: feito (09/12/2026).** `supabase/dados.sql`, já rodado no projeto. Doze tabelas com RLS "do meu espaço" (`espaco_id in meus_espacos()`): `config`, `categorias`, `cartoes`, `compras`, `receitas_fixas`, `contas_fixas`, `lancamentos`, `previsao`, `investimentos`, `corridas`, `regras`, `pluggy_itens` (só leitura pelo app). Compra parcelada = linha em `compras` + parcelas em `lancamentos` com `compra_id`; as parcelas futuras saem da compra, nunca do texto "1/10" da descrição. Chaves da Pluggy vão para segredos do servidor, não para tabela.
-2. **Próximo: cálculos no app.** Levar para JavaScript testável o que o Apps Script calcula hoje (ver o formato de `j.dados` que `buscar()` devolve: `meses`, `cartoes`, `orc`, `gastos`, `fixas`, `parcelas`, `livresEm`, `invest`, `listas`, `recentes`, `receitas`, `ciclo`, `fila`, `saude`, `extrato`). Criar uma camada de dados com duas fontes (planilha e Supabase) que devolve o mesmo formato, para trocar sem mexer nas telas. Testes comparando os totais por mês nas duas fontes.
+2. **Cálculos no app: leitura e gravação feitas (09/12/2026).** `calculos.js` reproduz as fórmulas da planilha modelo (cada regra cita a célula de origem). `buscar()` escolhe a fonte: planilha (padrão) ou Supabase (`?fonte=supabase`, guardado em `cr_fonte`; `?fonte=planilha` volta). Na fonte Supabase, um desvio único em `fetch` manda todo POST que iria para a planilha (menos o login antigo) para `CicloCalc.gravarSupabase()`, que responde no formato do Apps Script; por isso as telas não mudaram. Nessa fonte o id do lançamento (`linha`) é o uuid; `idLinha()` aceita os dois. Gravação: lançar, importar (lote), editar (confere a descrição de antes e recalcula a competência), excluir, classificar (guarda a regra em `regras`), Recebi, meta, outros cartões (do 3º em diante; tirar desliga, não apaga) e configurar (receitas que se repetem com o nome da pessoa, contas fixas, cartões pelo nome; não muda o mês inicial). Comparação: `testes/calculos.test.mjs` confere mês a mês Painel, Ciclo (todas as linhas e o acumulado), Cartões, despesa por categoria, competência e status de cada lançamento contra os valores calculados pelas fórmulas de uma cópia da planilha modelo com dados fictícios (Drive: "Ciclo da Riqueza — teste de cálculos (dados fictícios)"; dados em `testes/fixtures/ficticio.json`, resultado em `ficticio-planilha.json`). Para refazer a referência: `node testes/fixtures/ficticio.mjs` gera as células, digitar na cópia, ler os valores e atualizar o JSON.
+   - Parcelado lançado pelo app grava uma linha por parcela com `parcela_num`/`parcela_total`, sem criar `compras` (a previsão sai das próprias linhas futuras). Compras da fatura importada também ficam sem `compras`: rever na etapa 3.
+   - Falta: regra de conta fixa paga (hoje: lançamento com `conta_fixa_id`); saúde da Pluggy; comparar com o `j.dados` real do Apps Script do casal (o código dele não está aqui e pode não usar as fórmulas da planilha).
+   - Regras que a migração precisa respeitar: no Supabase o `ciclo` é gravado ao lançar (copiar a coluna O "Ciclo usado" da planilha, não a M); o status é calculado (data futura, mês futuro ou `origem = previsto` = "A realizar"), a coluna `status` da tabela não é usada; os meses digitados por cima na aba Previsão estão presos à coluna, não ao mês: converter pela linha 4 da aba.
+   - `config.aporte_min` e `config.aporte_max` foram acrescentados em `dados.sql` (rodar de novo no SQL Editor).
 3. **Copiar os dados:** ler cada planilha (abas Lançamentos, Cartões, Previsão, Investimentos, Uber e 99, Listas) e gravar no Supabase; conferir mês a mês; guardar `linha_planilha`.
 4. **Casal primeiro** (semana de 14/12), uma semana usando o Supabase com a planilha de reserva. **Mentorados de 5 a 9/01/2027**, um por vez, avisando antes; a planilha fica como cópia de segurança por até 30 dias (está escrito no aviso de privacidade).
 
@@ -51,11 +56,14 @@ Remendo que some com a migração: `ajustarParcelas()` no `index.html` corrige n
 cd testes
 npm install
 npx playwright install chromium   # só na primeira vez
-npm test                          # banco + parcelas + troca de senha
+npm test                          # banco + cálculos + gravar + parcelas + troca de senha + fonte
 ```
 
 - `banco.test.mjs`: roda `contas.sql` e `dados.sql` num Postgres local (PGlite) e confere o isolamento entre contas.
-- `parcelas.test.mjs`: lê `ajustarParcelas()` do próprio `index.html` e testa os casos reais de 09/12.
+- `calculos.test.mjs`: grava o casal fictício num Postgres local com `dados.sql`, lê como a pessoa logada e compara cada total de cada mês com o que as fórmulas da planilha calcularam.
+- `gravar.test.mjs`: manda cada pedido de gravação por `gravarSupabase()` num Postgres local como a pessoa logada (cliente mínimo em `fixtures/sb-local.mjs`) e confere a linha gravada, o efeito nos totais e que nada atinge outro espaço.
+- `parcelas.test.mjs`: lê `ajustarParcelas()` do próprio `index.html` e testa os casos reais de 09/12 (o teste recorta o código entre `function ajustarParcelas` e `async function buscar`: não pôr nada novo entre as duas).
+- `fonte.test.cjs`: abre o app no iPhone simulado em 09/12/2026 com a planilha e o Supabase simulados e confere que as telas Ciclo e Cartões saem iguais nas duas fontes e que, lendo do Supabase, o lançamento vai para a tabela do Supabase e nada vai para a planilha.
 - `senha.test.cjs`: abre o app num iPhone simulado com o Supabase simulado e testa os 6 jeitos de o link de troca de senha voltar. Se o ambiente já tiver um Playwright próprio, use `PLAYWRIGHT_MODULE=<caminho do playwright> npm run test:senha`.
 
 ## Publicar

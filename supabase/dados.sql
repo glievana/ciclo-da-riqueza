@@ -40,6 +40,10 @@ create table if not exists public.config (
   uber_preco_litro numeric(6,2),
   atualizado_em  timestamptz not null default now()
 );
+-- Aporte mínimo e máximo por mês (na planilha, Investimentos!C5 e C6): entram na previsão do
+-- Painel (meses futuros) e na projeção dos investimentos. Acrescentado em 09/12, na etapa 2.
+alter table public.config add column if not exists aporte_min numeric(14,2) check (aporte_min >= 0);
+alter table public.config add column if not exists aporte_max numeric(14,2) check (aporte_max >= 0);
 
 -- ---------------------------------------------------------------- categorias e o ciclo padrão de cada uma
 create table if not exists public.categorias (

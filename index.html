@@ -661,6 +661,34 @@ const statusHtml = (c, t) => `<span class="status ${c}">${svg(c === 'ok' ? 'okI'
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 const chave = () => localStorage.getItem(LS.k) || '';
 
+// Fonte dos dados (migração, etapa 2): a planilha continua sendo a padrão. Com ?fonte=supabase o app
+// passa a ler as tabelas do Supabase e calcula os números aqui (calculos.js), no mesmo formato da
+// planilha; ?fonte=planilha volta. Nessa fonte, tudo o que o app gravaria na planilha (lançar, importar,
+// editar, excluir, classificar, Recebi, meta, cartões, configurar) é gravado no Supabase por
+// CicloCalc.gravarSupabase(), que responde no mesmo formato do Apps Script. Só o login antigo vai à planilha.
+// Testes: testes/calculos.test.mjs, gravar.test.mjs e fonte.test.cjs.
+(function () { try { const f = new URLSearchParams(location.search).get('fonte'); if (f === 'supabase' || f === 'planilha') localStorage.setItem('cr_fonte', f); } catch (x) {} })();
+const fonteSupabase = () => { try { return contaOn() && localStorage.getItem('cr_fonte') === 'supabase'; } catch (x) { return false; } };
+// desvio único para os pontos que gravam na planilha: lendo do Supabase, o pedido vai para o Supabase
+(function () {
+  const original = window.fetch.bind(window);
+  window.fetch = (u, o) => {
+    if (fonteSupabase() && String(u).startsWith(API) && o && o.method === 'POST' && !/"acao":"login"/.test(String(o.body || '')))
+      return (async () => {
+        let corpo; try { corpo = JSON.parse(String(o.body || '{}')); } catch (x) { corpo = {}; }
+        await carregarCalculos();
+        const res = await window.CicloCalc.gravarSupabase(await supa(), corpo);
+        return new Response(JSON.stringify(res), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      })();
+    return original(u, o);
+  };
+})();
+// o id do lançamento é um número (linha da planilha) ou um uuid (Supabase)
+const idLinha = v => (/^\d+$/.test(String(v)) ? +v : String(v));
+function carregarCalculos() {
+  if (window.CicloCalc) return Promise.resolve();
+  return new Promise((ok, erro) => { const sc = document.createElement('script'); sc.src = 'calculos.js'; sc.onload = ok; sc.onerror = () => erro(new Error('Sem conexão')); document.head.appendChild(sc); });
+}
 // ---------------- dados
 // Compra parcelada vinda da fatura (ex.: "Loja 1/10"): a planilha devolve só a última parcela
 // ("Loja 10/10", falta 1). Aqui o app refaz o parcelamento a partir da parcela já lançada:
@@ -705,6 +733,7 @@ function ajustarParcelas(d) {
 }
 async function buscar() {
   if (DEMO) { await carregarDemoJs(); return window.gerarDemo(localStorage.getItem(LS.cen) || 'ruim'); }
+  if (fonteSupabase()) { await carregarCalculos(); return window.CicloCalc.lerSupabase(await supa()); }
   const r = await fetch(API + '?k=' + encodeURIComponent(chave()) + '&t=' + Date.now());
   const j = await r.json();
   if (!j.ok) throw new Error(j.erro === 'chave' ? 'chave' : j.erro || 'Falha ao ler a planilha');
@@ -1235,7 +1264,7 @@ async function confirmarReceita(b) {
   const atual = (+b.dataset.v).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
   const txt = prompt('Quanto entrou de verdade? (R$)', atual); if (txt == null) return;
   const v = +String(txt).replace(/[^\d,]/g, '').replace(',', '.'); if (!(v > 0)) { toast('Valor inválido'); return; }
-  const linha = +b.dataset.conf, hoje = est.d.geradoEm.slice(0, 10);
+  const linha = idLinha(b.dataset.conf), hoje = est.d.geradoEm.slice(0, 10);
   const alvos = [...(est.d.receitas || []), ...(est.d.extrato || [])].filter(x => x.linha === linha);
   const antes = alvos.map(x => Object.assign({}, x));
   alvos.forEach(x => Object.assign(x, { prev: false, origem: 'confirmado', status: 'Realizado', valor: v, data: hoje }));
@@ -2403,7 +2432,7 @@ function todosLanc() {
   [...(d.receitas || []), ...(d.recentes || [])].forEach(x => { if (!vistos.has(x.linha)) { vistos.add(x.linha); out.push(Object.assign({ fatura: x.comp, origem: x.prev ? 'previsto' : x.pluggy ? 'banco' : 'manual' }, x)); } });
   return out;
 }
-const acharLanc = linha => todosLanc().find(x => x.linha === +linha);
+const acharLanc = linha => todosLanc().find(x => x.linha === idLinha(linha));
 const sinal = x => x.tipo === 'Receita' ? 1 : x.tipo === 'Estorno' ? -1 : 1;
 function itemExtrato(x, mostraForma) {
   const neg = x.tipo === 'Estorno', rec = x.tipo === 'Receita';
@@ -2414,7 +2443,7 @@ function itemExtrato(x, mostraForma) {
 function abrirExtrato(cfg) {
   est.pilha = cfg;
   const painel = cfg.porCat ? painelCatCiclo(cfg) : '';
-  const itens = cfg.itens.filter(x => !cfg.filtro || (x.cat || 'Sem categoria') === cfg.filtro).slice().sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : b.linha - a.linha);
+  const itens = cfg.itens.filter(x => !cfg.filtro || (x.cat || 'Sem categoria') === cfg.filtro).slice().sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : String(b.linha).localeCompare(String(a.linha), undefined, { numeric: true }));
   const somaL = l => l.reduce((s, x) => s + (x.tipo === 'Estorno' ? -x.valor : x.valor), 0);
   const total = somaL(itens), totalTudo = somaL(cfg.itens), nMostra = cfg.filtro ? itens.length : cfg.itens.length;
   const porCiclo = {};

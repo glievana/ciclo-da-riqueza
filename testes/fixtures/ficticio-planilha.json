@@ -1,0 +1,1040 @@
+{
+ "_sobre": "Valores calculados pelas fórmulas da cópia de teste da planilha modelo (Google Sheets 1xCoYKO3IdSS1bVLgK0f2rcyQ3Z2_EI8OvZppgNcF05k), lidos em 09/12/2026 com os dados de ficticio.json. Fonte: Painel B42:I53 (visão dos 12 meses) e J40:T51 (despesa por categoria, fórmula da linha 22 do Painel), Ciclo B8:N40, Cartões B11:K22, Lançamentos J, N e O. A coluna N do Ciclo (acumulado) é o último item de cada lista.",
+ "hoje": "2026-12-09",
+ "meses": [
+  "2026-06",
+  "2026-07",
+  "2026-08",
+  "2026-09",
+  "2026-10",
+  "2026-11",
+  "2026-12",
+  "2027-01",
+  "2027-02",
+  "2027-03",
+  "2027-04",
+  "2027-05"
+ ],
+ "painel": [
+  {
+   "mes": "2026-06",
+   "rec": 8500,
+   "desp": 1800,
+   "aporte": 0,
+   "sobra": 6700,
+   "recPrev": 8900,
+   "despPrev": 3050,
+   "sobraPrev": 5350
+  },
+  {
+   "mes": "2026-07",
+   "rec": 8500,
+   "desp": 2820.35,
+   "aporte": 0,
+   "sobra": 5679.65,
+   "recPrev": 8900,
+   "despPrev": 3470.35,
+   "sobraPrev": 4929.65
+  },
+  {
+   "mes": "2026-08",
+   "rec": 5320,
+   "desp": 1880,
+   "aporte": 0,
+   "sobra": 3440,
+   "recPrev": 9900,
+   "despPrev": 3050,
+   "sobraPrev": 6350
+  },
+  {
+   "mes": "2026-09",
+   "rec": 8500,
+   "desp": 4010,
+   "aporte": 0,
+   "sobra": 4490,
+   "recPrev": 9900,
+   "despPrev": 3460,
+   "sobraPrev": 5940
+  },
+  {
+   "mes": "2026-10",
+   "rec": 8600,
+   "desp": 2737.9,
+   "aporte": 1000,
+   "sobra": 4862.1,
+   "recPrev": 9900,
+   "despPrev": 3562.9,
+   "sobraPrev": 5837.1
+  },
+  {
+   "mes": "2026-11",
+   "rec": 8600,
+   "desp": 2700,
+   "aporte": -300,
+   "sobra": 6200,
+   "recPrev": 8900,
+   "despPrev": 3450,
+   "sobraPrev": 4950
+  },
+  {
+   "mes": "2026-12",
+   "rec": 10800,
+   "desp": 3350.5,
+   "aporte": 0,
+   "sobra": 7449.5,
+   "recPrev": 10900,
+   "despPrev": 4270.5,
+   "sobraPrev": 6129.5
+  },
+  {
+   "mes": "2027-01",
+   "rec": 800,
+   "desp": 3700,
+   "aporte": 500,
+   "sobra": -3400,
+   "recPrev": 8900,
+   "despPrev": 3700,
+   "sobraPrev": 4700
+  },
+  {
+   "mes": "2027-02",
+   "rec": 8500,
+   "desp": 3300,
+   "aporte": 500,
+   "sobra": 4700,
+   "recPrev": 8900,
+   "despPrev": 3300,
+   "sobraPrev": 5100
+  },
+  {
+   "mes": "2027-03",
+   "rec": 8500,
+   "desp": 3300,
+   "aporte": 500,
+   "sobra": 4700,
+   "recPrev": 8900,
+   "despPrev": 3300,
+   "sobraPrev": 5100
+  },
+  {
+   "mes": "2027-04",
+   "rec": 8500,
+   "desp": 3300,
+   "aporte": 500,
+   "sobra": 4700,
+   "recPrev": 8900,
+   "despPrev": 3300,
+   "sobraPrev": 5100
+  },
+  {
+   "mes": "2027-05",
+   "rec": 8500,
+   "desp": 3300,
+   "aporte": 500,
+   "sobra": 4700,
+   "recPrev": 8900,
+   "despPrev": 3300,
+   "sobraPrev": 5100
+  }
+ ],
+ "gastos": [
+  {
+   "mes": "2026-06",
+   "Mercado": 0,
+   "Moradia": 1800,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 0,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2026-07",
+   "Mercado": 420.35,
+   "Moradia": 1800,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 600,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2026-08",
+   "Mercado": 0,
+   "Moradia": 1800,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 0,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 80,
+   "Carro": 0
+  },
+  {
+   "mes": "2026-09",
+   "Mercado": 300,
+   "Moradia": 1800,
+   "Restaurante/Delivery": 110,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 800,
+   "Outros": 1000,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2026-10",
+   "Mercado": 512.9,
+   "Moradia": 1800,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 0,
+   "Outros": 75,
+   "Educação": 350,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2026-11",
+   "Mercado": 0,
+   "Moradia": 1800,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 400,
+   "Eletrônicos": 0,
+   "Investimentos": 500,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2026-12",
+   "Mercado": 380,
+   "Moradia": 1900,
+   "Restaurante/Delivery": 90.5,
+   "Contas da casa": 330,
+   "Casa/Utilidades": 400,
+   "Eletrônicos": 250,
+   "Investimentos": 0,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2027-01",
+   "Mercado": 0,
+   "Moradia": 0,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 0,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 1200
+  },
+  {
+   "mes": "2027-02",
+   "Mercado": 0,
+   "Moradia": 0,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 0,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2027-03",
+   "Mercado": 0,
+   "Moradia": 0,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 0,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2027-04",
+   "Mercado": 0,
+   "Moradia": 0,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 0,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  },
+  {
+   "mes": "2027-05",
+   "Mercado": 0,
+   "Moradia": 0,
+   "Restaurante/Delivery": 0,
+   "Contas da casa": 0,
+   "Casa/Utilidades": 0,
+   "Eletrônicos": 0,
+   "Investimentos": 0,
+   "Outros": 0,
+   "Educação": 0,
+   "Lazer": 0,
+   "Carro": 0
+  }
+ ],
+ "ciclo": {
+  "receitaLancada": [
+   8500,
+   8500,
+   5000,
+   8500,
+   8600,
+   8600,
+   5100,
+   null,
+   null,
+   null,
+   null,
+   null,
+   52800
+  ],
+  "uber": [
+   0,
+   0,
+   320,
+   0,
+   0,
+   0,
+   200,
+   null,
+   null,
+   null,
+   null,
+   null,
+   520
+  ],
+  "receitaPrevista": [
+   8500,
+   8500,
+   9500,
+   9500,
+   9500,
+   8500,
+   10500,
+   8500,
+   8500,
+   8500,
+   8500,
+   8500,
+   64500
+  ],
+  "receita": [
+   8500,
+   8500,
+   5320,
+   8500,
+   8600,
+   8600,
+   10800,
+   null,
+   null,
+   null,
+   null,
+   null,
+   58820
+  ],
+  "base": [
+   "lançada",
+   "lançada",
+   "lançada",
+   "lançada",
+   "lançada",
+   "lançada",
+   "lançada + a receber",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "padrao": [
+   1800,
+   2220.35,
+   1880,
+   2100,
+   2312.9,
+   2200,
+   780,
+   null,
+   null,
+   null,
+   null,
+   null,
+   13293.25
+  ],
+  "resultado": [
+   6700,
+   6279.65,
+   3440,
+   6400,
+   6287.1,
+   6400,
+   10020,
+   null,
+   null,
+   null,
+   null,
+   null,
+   45526.75
+  ],
+  "investimento": [
+   0,
+   600,
+   0,
+   800,
+   1000,
+   200,
+   0,
+   null,
+   null,
+   null,
+   null,
+   null,
+   2600
+  ],
+  "alavancagem": [
+   0,
+   0,
+   0,
+   0,
+   350,
+   0,
+   0,
+   null,
+   null,
+   null,
+   null,
+   null,
+   350
+  ],
+  "euMereco": [
+   0,
+   0,
+   0,
+   110,
+   0,
+   0,
+   340.5,
+   null,
+   null,
+   null,
+   null,
+   null,
+   450.5
+  ],
+  "aClassificar": [
+   0,
+   0,
+   0,
+   0,
+   75,
+   0,
+   0,
+   null,
+   null,
+   null,
+   null,
+   null,
+   75
+  ],
+  "saldoLivre": [
+   6700,
+   5679.65,
+   3440,
+   5490,
+   4862.1,
+   6200,
+   9679.5,
+   null,
+   null,
+   null,
+   null,
+   null,
+   42051.25
+  ],
+  "pCusto": [
+   0.21176470588235294,
+   0.2612176470588235,
+   0.3533834586466165,
+   0.24705882352941178,
+   0.2689418604651163,
+   0.2558139534883721,
+   0.07222222222222222,
+   null,
+   null,
+   null,
+   null,
+   null,
+   0.22599880992859572
+  ],
+  "pResultado": [
+   0.788235294117647,
+   0.7387823529411764,
+   0.6466165413533834,
+   0.7529411764705882,
+   0.7310581395348837,
+   0.7441860465116279,
+   0.9277777777777778,
+   null,
+   null,
+   null,
+   null,
+   null,
+   0.7740011900714043
+  ],
+  "pInvestido": [
+   0,
+   0.07058823529411765,
+   0,
+   0.09411764705882353,
+   0.1569767441860465,
+   0.023255813953488372,
+   0,
+   null,
+   null,
+   null,
+   null,
+   null,
+   0.05015300918055083
+  ],
+  "pEuMereco": [
+   0,
+   0,
+   0,
+   0.012941176470588235,
+   0,
+   0,
+   0.03152777777777778,
+   null,
+   null,
+   null,
+   null,
+   null,
+   0.007658959537572254
+  ],
+  "pClassificar": [
+   0,
+   0,
+   0,
+   0,
+   0.00872093023255814,
+   0,
+   0,
+   null,
+   null,
+   null,
+   null,
+   null,
+   0.0012750765045902754
+  ],
+  "pLivre": [
+   0.788235294117647,
+   0.6681941176470588,
+   0.6466165413533834,
+   0.6458823529411765,
+   0.5653604651162791,
+   0.7209302325581395,
+   0.89625,
+   null,
+   null,
+   null,
+   null,
+   null,
+   0.7149141448486909
+  ],
+  "bateu": [
+   "Não",
+   "Não",
+   "Não",
+   "Não",
+   "Sim",
+   "Não",
+   "Não",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "sequencia": [
+   0,
+   0,
+   0,
+   0,
+   1,
+   0,
+   0,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "deltaCusto": [
+   null,
+   4.945294117647056,
+   9.216581158779302,
+   -10.632463511720475,
+   2.188303693570454,
+   -1.3127906976744208,
+   -18.359173126614987,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "alerta": [
+   "OK",
+   "OK",
+   "OK",
+   "OK",
+   "OK",
+   "OK",
+   "Eu mereço acima do investimento",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "aReceber": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   5500,
+   800,
+   0,
+   0,
+   0,
+   0,
+   6300
+  ],
+  "aPagar": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   2230,
+   1200,
+   0,
+   0,
+   0,
+   0,
+   3430
+  ],
+  "parcelas": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   650,
+   250,
+   250,
+   250,
+   250,
+   1650
+  ],
+  "comprometido": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   2230,
+   1850,
+   250,
+   250,
+   250,
+   250,
+   5080
+  ]
+ },
+ "cartoes": [
+  {
+   "mes": "2026-06",
+   "interLanc": 0,
+   "interPrev": 0,
+   "inter": 0,
+   "nuLanc": 0,
+   "nuPrev": 0,
+   "nubank": 0,
+   "total": 0
+  },
+  {
+   "mes": "2026-07",
+   "interLanc": 420.35,
+   "interPrev": 0,
+   "inter": 420.35,
+   "nuLanc": 0,
+   "nuPrev": 0,
+   "nubank": 0,
+   "total": 420.35
+  },
+  {
+   "mes": "2026-08",
+   "interLanc": 0,
+   "interPrev": 0,
+   "inter": 0,
+   "nuLanc": 0,
+   "nuPrev": 0,
+   "nubank": 0,
+   "total": 0
+  },
+  {
+   "mes": "2026-09",
+   "interLanc": 300,
+   "interPrev": 0,
+   "inter": 300,
+   "nuLanc": 110,
+   "nuPrev": 0,
+   "nubank": 110,
+   "total": 410
+  },
+  {
+   "mes": "2026-10",
+   "interLanc": 512.9,
+   "interPrev": 0,
+   "inter": 512.9,
+   "nuLanc": 0,
+   "nuPrev": 0,
+   "nubank": 0,
+   "total": 512.9
+  },
+  {
+   "mes": "2026-11",
+   "interLanc": 400,
+   "interPrev": 0,
+   "inter": 400,
+   "nuLanc": 0,
+   "nuPrev": 0,
+   "nubank": 0,
+   "total": 400
+  },
+  {
+   "mes": "2026-12",
+   "interLanc": 780,
+   "interPrev": 0,
+   "inter": 780,
+   "nuLanc": 340.5,
+   "nuPrev": 0,
+   "nubank": 340.5,
+   "total": 1120.5
+  },
+  {
+   "mes": "2027-01",
+   "interLanc": 0,
+   "interPrev": 400,
+   "inter": 400,
+   "nuLanc": 0,
+   "nuPrev": 250,
+   "nubank": 250,
+   "total": 650
+  },
+  {
+   "mes": "2027-02",
+   "interLanc": 0,
+   "interPrev": 0,
+   "inter": 0,
+   "nuLanc": 0,
+   "nuPrev": 250,
+   "nubank": 250,
+   "total": 250
+  },
+  {
+   "mes": "2027-03",
+   "interLanc": 0,
+   "interPrev": 0,
+   "inter": 0,
+   "nuLanc": 0,
+   "nuPrev": 250,
+   "nubank": 250,
+   "total": 250
+  },
+  {
+   "mes": "2027-04",
+   "interLanc": 0,
+   "interPrev": 0,
+   "inter": 0,
+   "nuLanc": 0,
+   "nuPrev": 250,
+   "nubank": 250,
+   "total": 250
+  },
+  {
+   "mes": "2027-05",
+   "interLanc": 0,
+   "interPrev": 0,
+   "inter": 0,
+   "nuLanc": 0,
+   "nuPrev": 250,
+   "nubank": 250,
+   "total": 250
+  }
+ ],
+ "lancamentos": [
+  {
+   "linha": 5,
+   "comp": "2026-06",
+   "status": "Realizado"
+  },
+  {
+   "linha": 6,
+   "comp": "2026-07",
+   "status": "Realizado"
+  },
+  {
+   "linha": 7,
+   "comp": "2026-08",
+   "status": "Realizado"
+  },
+  {
+   "linha": 8,
+   "comp": "2026-09",
+   "status": "Realizado"
+  },
+  {
+   "linha": 9,
+   "comp": "2026-10",
+   "status": "Realizado"
+  },
+  {
+   "linha": 10,
+   "comp": "2026-11",
+   "status": "Realizado"
+  },
+  {
+   "linha": 11,
+   "comp": "2026-12",
+   "status": "Realizado"
+  },
+  {
+   "linha": 12,
+   "comp": "2026-06",
+   "status": "Realizado"
+  },
+  {
+   "linha": 13,
+   "comp": "2026-07",
+   "status": "Realizado"
+  },
+  {
+   "linha": 14,
+   "comp": "2026-09",
+   "status": "Realizado"
+  },
+  {
+   "linha": 15,
+   "comp": "2026-10",
+   "status": "Realizado"
+  },
+  {
+   "linha": 16,
+   "comp": "2026-11",
+   "status": "Realizado"
+  },
+  {
+   "linha": 17,
+   "comp": "2026-12",
+   "status": "A realizar"
+  },
+  {
+   "linha": 18,
+   "comp": "2026-12",
+   "status": "A realizar"
+  },
+  {
+   "linha": 19,
+   "comp": "2027-01",
+   "status": "A realizar"
+  },
+  {
+   "linha": 20,
+   "comp": "2026-06",
+   "status": "Realizado"
+  },
+  {
+   "linha": 21,
+   "comp": "2026-07",
+   "status": "Realizado"
+  },
+  {
+   "linha": 22,
+   "comp": "2026-08",
+   "status": "Realizado"
+  },
+  {
+   "linha": 23,
+   "comp": "2026-09",
+   "status": "Realizado"
+  },
+  {
+   "linha": 24,
+   "comp": "2026-10",
+   "status": "Realizado"
+  },
+  {
+   "linha": 25,
+   "comp": "2026-11",
+   "status": "Realizado"
+  },
+  {
+   "linha": 26,
+   "comp": "2026-12",
+   "status": "A realizar"
+  },
+  {
+   "linha": 27,
+   "comp": "2026-07",
+   "status": "Realizado"
+  },
+  {
+   "linha": 28,
+   "comp": "2026-09",
+   "status": "Realizado"
+  },
+  {
+   "linha": 29,
+   "comp": "2026-10",
+   "status": "Realizado"
+  },
+  {
+   "linha": 30,
+   "comp": "2026-12",
+   "status": "Realizado"
+  },
+  {
+   "linha": 31,
+   "comp": "2026-09",
+   "status": "Realizado"
+  },
+  {
+   "linha": 32,
+   "comp": "2026-09",
+   "status": "Realizado"
+  },
+  {
+   "linha": 33,
+   "comp": "2026-12",
+   "status": "Realizado"
+  },
+  {
+   "linha": 34,
+   "comp": "2026-07",
+   "status": "Realizado"
+  },
+  {
+   "linha": 35,
+   "comp": "2026-09",
+   "status": "Realizado"
+  },
+  {
+   "linha": 36,
+   "comp": "2026-11",
+   "status": "Realizado"
+  },
+  {
+   "linha": 37,
+   "comp": "2026-10",
+   "status": "Realizado"
+  },
+  {
+   "linha": 38,
+   "comp": "2026-10",
+   "status": "Realizado"
+  },
+  {
+   "linha": 39,
+   "comp": "2026-09",
+   "status": "Realizado"
+  },
+  {
+   "linha": 40,
+   "comp": "2026-08",
+   "status": "Realizado"
+  },
+  {
+   "linha": 41,
+   "comp": "2026-11",
+   "status": "Realizado"
+  },
+  {
+   "linha": 42,
+   "comp": "2026-12",
+   "status": "Realizado"
+  },
+  {
+   "linha": 43,
+   "comp": "2026-12",
+   "status": "Realizado"
+  },
+  {
+   "linha": 44,
+   "comp": "2026-12",
+   "status": "A realizar"
+  },
+  {
+   "linha": 45,
+   "comp": "2026-12",
+   "status": "A realizar"
+  },
+  {
+   "linha": 46,
+   "comp": "2027-01",
+   "status": "A realizar"
+  }
+ ],
+ "investimentos": {
+  "investidoHoje": 5700,
+  "aportadoLiquido": 700
+ }
+}
