@@ -47,7 +47,8 @@ const abas = { lancamentos, parcelamentos, previsao, listas, cartoes: F.cartoes.
   investimentos: { saldo: F.config.investido_inicial, min: F.config.aporte_min, max: F.config.aporte_max, cdi: F.config.cdi, pctCdi: F.config.pct_cdi, ir: F.config.ir,
     movimentos: F.investimentos.map(i => [br(i.data), i.tipo === 'Aporte' ? brl(i.valor) : '', i.tipo === 'Resgate' ? brl(i.valor) : '', i.tipo === 'Saldo informado' ? brl(i.valor) : '', i.onde || '']) },
   corridas: F.corridas.map(c => [br(c.data), c.plataforma, String(c.horas).replace('.', ','), String(c.km).replace('.', ','), brl(c.ganhos), brl(c.gorjetas)]),
-  pluggy: [{ banco: 'Inter', item_id: 'item-ficticio-1', forma: 'Cartão Inter' }], pluggyDesde: '2026-11' };
+  pluggy: [{ banco: 'Inter', item_id: 'item-ficticio-1', forma: 'Cartão Inter' }], pluggyDesde: '2026-11',
+  fixas: [{ nome: 'Condomínio', cat: 'Moradia', dia: 9, previsto: 520 }, { nome: 'Conta de luz', cat: 'Contas da casa', dia: 30, previsto: 210 }] };
 
 const T = planilhaParaTabelas(abas);
 ok(!T.avisos.length && T.lancamentos.length === F.lancamentos.length, `converte os ${F.lancamentos.length} lançamentos sem avisos`, T.avisos.join('; '));
@@ -55,6 +56,22 @@ ok(T.lancamentos[0].origem === 'banco' && T.lancamentos[0].pluggy_id && T.lancam
   'ID da Pluggy vira origem "banco"; PREV- vira previsto');
 ok(T.lancamentos.every((l, i) => l.competencia === F.lancamentos[i].competencia && l.ciclo === F.lancamentos[i].ciclo && l.linha_planilha === i + 5), 'copia a competência e o "Ciclo usado" da planilha e guarda a linha de origem');
 ok(T.previsao.filter(p => p.mes !== 'base').length === F.previsao.filter(p => p.mes !== 'base').length, 'da Previsão, guarda a base e só os meses digitados por cima');
+const parcs = T.lancamentos.filter(l => l.parcela_num && /^Cartão/.test(l.forma));
+ok(parcs.length > 0 && parcs.every(l => T.compras.some(c => c.id === l.compra_id)), 'cada parcela lançada no cartão fica ligada a uma compra', JSON.stringify(parcs.filter(l => !l.compra_id).map(l => l.descricao)));
+ok(T.contas_fixas.length === 2 && T.contas_fixas[0].nome === 'Condomínio' && T.contas_fixas[0].valor === 520 && T.contas_fixas[1].ordem === 1, 'as contas fixas (lidas de j.dados.fixas) viram linhas de contas_fixas', JSON.stringify(T.contas_fixas));
+// caso de 11/12 (visto nos dados do casal): a aba "Parcelamentos em aberto" tinha só a última parcela (3/3 em fev/27)
+{
+  const U = planilhaParaTabelas({ cartoes: [['Cartão Nubank', 'Ana', 'R$ 1.000,00', '19', '26']],
+    lancamentos: [['04/12/2026', 'Papelaria*Centro 1/3', 'Educação', 'Despesa', 'Cartão Nubank', 'Ela', 'R$ 88,20', '1/3', 'dez./2026', 'dez./2026', '', '', '', '', 'Padrão de vida']],
+    parcelamentos: [['Papelaria*Centro 3/3', 'Cartão Nubank', 'R$ 88,19', '1', 'fev./2027', 'fev./2027']] });
+  const c = U.compras[0];
+  ok(U.compras.length === 1 && c.primeira_fatura === '2026-12' && c.parcelas === 3 && U.lancamentos[0].compra_id === c.id,
+    'compra copiada com só a última parcela volta a começar na parcela lançada (dez/26, 3 parcelas): jan/27 não some da previsão', JSON.stringify(U.compras));
+  const V = planilhaParaTabelas({ cartoes: [['Cartão Nubank', 'Ana', 'R$ 1.000,00', '19', '26']],
+    lancamentos: [['01/12/2026', 'Loja Sofá 2/4', 'Casa/Utilidades', 'Despesa', 'Cartão Nubank', 'Ela', 'R$ 250,00', '2/4', 'jan./2027', 'jan./2027', '', '', '', '', 'Eu mereço']], parcelamentos: [] });
+  ok(V.compras.length === 1 && V.compras[0].primeira_fatura === '2027-01' && V.compras[0].parcelas === 3 && V.lancamentos[0].compra_id === V.compras[0].id,
+    'parcela lançada sem parcelamento na aba cria a compra a partir dela', JSON.stringify(V.compras));
+}
 
 // ---- grava num Postgres local pelo SQL gerado e lê como a pessoa logada
 const sql = f => readFileSync(path.join(raiz, 'supabase', f), 'utf8');
@@ -77,6 +94,8 @@ O.ciclo.meses.forEach((m, i) => campos.forEach(c => { const a = m[c], b = D.cicl
 O.cartoes.meses.forEach((m, i) => ['inter', 'nubank', 'total'].forEach(c => { if (Math.abs(m[c] - D.cartoes.meses[i][c]) > 0.005) difs.push(`${m.mes} cartões ${c}: original ${m[c]} x copiado ${D.cartoes.meses[i][c]}`); }));
 O.meses.forEach((m, i) => ['rec', 'desp', 'aporte', 'sobra', 'recPrev', 'despPrev'].forEach(c => { if (Math.abs(m[c] - D.meses[i][c]) > 0.005) difs.push(`${m.mes} painel ${c}: original ${m[c]} x copiado ${D.meses[i][c]}`); }));
 ok(!difs.length, 'depois da cópia, Ciclo, Cartões e Painel dos 12 meses saem iguais aos dados originais', difs.slice(0, 6).join('\n         '));
+const fxs = (await db.query(`select nome, valor::float from contas_fixas where espaco_id = 1 order by ordem`)).rows;
+ok(fxs.length === 2 && D.config.fixas.length === 2 && D.fixas[HOJE.slice(0, 7)].length === 2, 'as contas fixas entram pelo SQL e aparecem no app', JSON.stringify(fxs));
 const cart = (await db.query(`select nome, limite::float, ordem from cartoes where espaco_id = 1 order by ordem`)).rows;
 ok(cart.length === 2 && cart[0].limite === F.cartoes[0].limite, 'cartão que já existia é atualizado pelo nome, sem duplicar', JSON.stringify(cart));
 ok(D.config.pessoas.map(p => p.nome).join() === 'Beto,Ana' && D.ciclo.meta === F.config.meta, 'pessoas e meta copiadas');

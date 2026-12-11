@@ -148,15 +148,43 @@ ok(D.parcelas.length === 2 && D.parcelas.find(p => p.desc === 'Celular').restant
 ok(D.fila.total === 1 && D.fila.itens[0].desc === 'PIX ENVIADO J SILVA', 'fila de classificação com o lançamento sem ciclo');
 ok(D._parcOk === true, 'o remendo ajustarParcelas() não roda sobre os dados do Supabase');
 
-// fatura em parte lançada (regra da planilha do casal): conta o maior entre lançado e previsto,
-// e as parcelas a lançar são só o que falta. Ex.: parcelas de R$ 300 em jan/27 e R$ 100 já lançados.
+// fatura em parte lançada (regra da planilha do casal, Cartões!E11 lida em 11/12/2026):
+// fatura = lançado − parcelas lançadas + o maior entre parcelas lançadas e parcelas previstas.
+// Caso real de 11/12 (fatura de jan/27 do Inter): uma compra à vista lançada antes de a fatura fechar
+// somava por cima das parcelas na planilha e sumia no app (a regra antiga era "o maior entre lançado e previsto").
 {
-  const P = { config: { meta: 0.1, mes_inicial: '2026-12' }, cartoes: [{ nome: 'Cartão X', dia_fechamento: 1, dia_vencimento: 10, ordem: 0 }],
-    compras: [{ id: 'c1', descricao: 'TV', forma: 'Cartão X', valor_parcela: 300, parcelas: 3, primeira_fatura: '2027-01' }],
-    lancamentos: [{ id: 'a', data: '2026-12-05', descricao: 'Mercado', categoria: 'Mercado', tipo: 'Despesa', forma: 'Cartão X', valor: 100, fatura: '2027-01', ciclo: 'Padrão de vida' }] };
-  const X = calc.montarDados(P, { hoje: HOJE }), j = X.cartoes.meses.find(m => m.mes === '2027-01'), cj = X.ciclo.meses.find(m => m.mes === '2027-01');
-  ok(j.inter === 300 && j.interLanc === 100 && cj.parcelas === 200 && cj.aPagar === 100 && cj.comprometido === 300,
-    'fatura em parte lançada: conta R$ 300 (não só os R$ 100 lançados) e prevê só os R$ 200 que faltam', JSON.stringify({ fatura: j.inter, parcelas: cj.parcelas, aPagar: cj.aPagar }));
+  const base = { config: { meta: 0.1, mes_inicial: '2026-12' }, cartoes: [{ nome: 'Cartão X', dia_fechamento: 1, dia_vencimento: 10, ordem: 0 }],
+    compras: [{ id: 'c1', descricao: 'TV', forma: 'Cartão X', valor_parcela: 300, parcelas: 3, primeira_fatura: '2027-01' }] };
+  const mercado = { id: 'a', data: '2026-12-05', descricao: 'Mercado', categoria: 'Mercado', tipo: 'Despesa', forma: 'Cartão X', valor: 100, fatura: '2027-01', ciclo: 'Padrão de vida' };
+  const tv = { id: 'b', data: '2026-12-02', descricao: 'TV 1/3', categoria: 'Eletrônicos', tipo: 'Despesa', forma: 'Cartão X', valor: 300, fatura: '2027-01', ciclo: 'Eu mereço', parcela_num: 1, parcela_total: 3 };
+  const jan = ls => { const X = calc.montarDados(Object.assign({ lancamentos: ls }, base), { hoje: HOJE }); return { j: X.cartoes.meses.find(m => m.mes === '2027-01'), c: X.ciclo.meses.find(m => m.mes === '2027-01') }; };
+  let { j, c } = jan([mercado]);
+  ok(j.inter === 400 && j.interLanc === 100 && c.parcelas === 300 && c.aPagar === 100 && c.comprometido === 400,
+    'fatura em parte lançada: a compra à vista (R$ 100) soma por cima da parcela prevista (R$ 300)', JSON.stringify({ fatura: j.inter, parcelas: c.parcelas, aPagar: c.aPagar }));
+  ({ j, c } = jan([mercado, tv]));
+  ok(j.inter === 400 && c.parcelas === 0 && c.comprometido === 400, 'parcela lançada sem ligação com a compra não conta duas vezes (R$ 400, não R$ 700)', JSON.stringify({ fatura: j.inter, parcelas: c.parcelas }));
+  ({ j, c } = jan([mercado, Object.assign({}, tv, { compra_id: 'c1' })]));
+  ok(j.inter === 400 && c.parcelas === 0, 'parcela ligada à compra: a mesma fatura de R$ 400', JSON.stringify({ fatura: j.inter, parcelas: c.parcelas }));
+}
+
+// contas fixas: a prevista some quando a conta real é lançada, reconhecida pelo vínculo ou pelo nome
+// (como o Apps Script do casal: "Conta de luz" ↔ "Conta de luz (Cia Luz)"), e cada lançamento paga uma conta só.
+{
+  const L = (id, data, descricao, valor, extra) => Object.assign({ id, data, descricao, categoria: 'Moradia', tipo: 'Despesa', forma: 'Boleto', valor, ciclo: 'Padrão de vida' }, extra || {});
+  const F = { config: { meta: 0.1, mes_inicial: '2026-12' }, cartoes: [],
+    contas_fixas: [{ id: 1, nome: 'Condomínio', categoria: 'Moradia', dia: 9, valor: 520, ordem: 0 }, { id: 2, nome: 'Consórcio do carro', categoria: 'Carro', dia: 16, valor: 700, ordem: 1 },
+      { id: 3, nome: 'Conta de luz', categoria: 'Contas da casa', dia: 30, valor: 210, ordem: 2 }, { id: 4, nome: 'Financiamento da casa', categoria: 'Moradia', dia: 16, valor: 900, ordem: 3 },
+      { id: 5, nome: 'Internet', categoria: 'Contas da casa', dia: 5, valor: 120, ordem: 4 }],
+    lancamentos: [L('a', '2026-12-09', 'Condomínio (Ed. Sol)', 523.4), L('b', '2026-12-08', 'Consorcio Alfa (carro)', 699.1), L('c', '2026-12-20', 'Conta de luz (Cia Luz)', 180.2),
+      L('d', '2026-12-07', 'Parcela do financiamento da casa', 900, { conta_fixa_id: 4 }), L('e', '2026-12-03', 'Mercado do bairro', 80), L('f', '2026-12-04', 'Condomínio extra', 50, { tipo: 'Receita' })] };
+  const fx = calc.montarDados(F, { hoje: HOJE }).fixas['2026-12'], por = n => fx.find(f => f.nome === n);
+  ok(por('Condomínio').pago === 523.4 && por('Condomínio').linhas.join() === 'a', 'conta fixa paga pelo nome (Condomínio ↔ "Condomínio (Ed. Sol)"); receita com o mesmo nome não paga a conta', JSON.stringify(por('Condomínio')));
+  ok(por('Consórcio do carro').pago === 699.1, 'nome com outras palavras no meio e sem acento ("Consorcio Alfa (carro)")', JSON.stringify(por('Consórcio do carro')));
+  ok(por('Conta de luz').pago === 0 && por('Conta de luz').linhas.join() === 'c', 'conta agendada (data futura): ainda a pagar, mas a linha já tira a prevista do comprometido', JSON.stringify(por('Conta de luz')));
+  ok(por('Financiamento da casa').pago === 900, 'conta ligada pelo vínculo (conta_fixa_id)', JSON.stringify(por('Financiamento da casa')));
+  ok(por('Internet').pago === 0 && !por('Internet').linhas.length, 'conta sem lançamento continua prevista');
+  const dup = calc.pagasPorFixa([L('x', '2026-12-09', 'Condomínio do prédio', 520)], [{ id: 1, nome: 'Condomínio' }, { id: 9, nome: 'Condomínio do prédio' }]);
+  ok(dup[0].length + dup[1].length === 1, 'um lançamento paga uma conta só, mesmo combinando com duas');
 }
 
 if (falhas) { console.log(`calculos: ${falhas} falha(s)`); process.exit(1); }
