@@ -20,7 +20,7 @@ export function clienteLocal(db, uid) {
   const valorSql = v => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
 
   function consulta(tabela) {
-    const q = { tabela, op: 'select', filtros: [], ordem: null, de: null, ate: null, um: false, dados: null, conflito: null };
+    const q = { tabela, op: 'select', colunas: '*', filtros: [], ordem: null, de: null, ate: null, um: false, dados: null, conflito: null };
     const onde = params => {
       if (!q.filtros.length) return '';
       return ' where ' + q.filtros.map(f => {
@@ -33,7 +33,7 @@ export function clienteLocal(db, uid) {
     async function rodar() {
       const params = []; let texto;
       if (q.op === 'select') {
-        texto = `select coalesce(json_agg(x), '[]') as j from (select * from ${ident(tabela)}${onde(params)}` +
+        texto = `select coalesce(json_agg(x), '[]') as j from (select ${q.colunas} from ${ident(tabela)}${onde(params)}` +
           (q.ordem ? ` order by ${ident(q.ordem)}` : '') + (q.de != null ? ` limit ${q.ate - q.de + 1} offset ${q.de}` : '') + ') x';
       } else if (q.op === 'delete') {
         texto = `delete from ${ident(tabela)}${onde(params)}`;
@@ -62,7 +62,7 @@ export function clienteLocal(db, uid) {
       } catch (e) { return { data: null, error: { message: e.message } }; }
     }
     const b = {
-      select() { return b; },
+      select(c) { const cs = String(c || '*').split(',').map(s => s.trim()).filter(Boolean); q.colunas = cs.length && !cs.includes('*') ? cs.map(ident).join(', ') : '*'; return b; },   // só as colunas pedidas, como a API (vale o grant por coluna)
       insert(d) { q.op = 'insert'; q.dados = d; return b; },
       upsert(d, o) { q.op = 'upsert'; q.dados = d; q.conflito = (o && o.onConflict) || 'id'; return b; },
       update(d) { q.op = 'update'; q.dados = d; return b; },

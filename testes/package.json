@@ -3,7 +3,7 @@
   "private": true,
   "description": "Testes do app Ciclo da Riqueza. Rodar de dentro desta pasta: npm install && npm test",
   "scripts": {
-    "test": "node banco.test.mjs && node calculos.test.mjs && node gravar.test.mjs && node migracao.test.mjs && node pluggy.test.mjs && node avisos.test.mjs && node parcelas.test.mjs && node senha.test.cjs && node fonte.test.cjs && node visual.test.cjs",
+    "test": "node banco.test.mjs && node calculos.test.mjs && node gravar.test.mjs && node migracao.test.mjs && node pluggy.test.mjs && node avisos.test.mjs && node erros.test.mjs && node conferencia.test.mjs && node parcelas.test.mjs && node senha.test.cjs && node fonte.test.cjs && node visual.test.cjs",
     "test:banco": "node banco.test.mjs",
     "test:parcelas": "node parcelas.test.mjs",
     "test:senha": "node senha.test.cjs",
@@ -12,6 +12,8 @@
     "test:migracao": "node migracao.test.mjs",
     "test:pluggy": "node pluggy.test.mjs",
     "test:avisos": "node avisos.test.mjs",
+    "test:erros": "node erros.test.mjs",
+    "test:conferencia": "node conferencia.test.mjs",
     "test:fonte": "node fonte.test.cjs",
     "test:visual": "node visual.test.cjs"
   },
