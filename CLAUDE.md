@@ -24,7 +24,7 @@ Em uso hoje: Gabriel e Adna (piloto fundador) e os mentorados do Alcionei (desde
 |---|---|---|
 | App (PWA) | `index.html` (arquivo único: HTML, CSS e JS) | `demo.js` gera os casais fictícios do modo demonstração (`?demo=ruim` / `?demo=otimo`) |
 | Cálculos | `calculos.js` | As fórmulas da planilha modelo (Ciclo, Painel, Cartões, Previsão, Investimentos) em JavaScript. `montarDados()` monta o mesmo `j.dados` da planilha a partir das tabelas do Supabase; `lerSupabase()` lê as tabelas; `gravarSupabase()` recebe os mesmos pedidos `{ acao }` que iam para o Apps Script e grava nas tabelas. Só é carregado com `?fonte=supabase`. **Tem uma cópia idêntica em `supabase/functions/_shared/calculos.js`** (usada pela função `pluggy` no resumo por e-mail): ao mudar um, copiar para o outro; `testes/avisos.test.mjs` falha se forem diferentes |
-| Cache do app | `sw.js` | **Subir a versão `cr-vNN` a cada publicação** (hoje `cr-v56`; estava parado em v49 nas publicações v50 e v51); a estratégia é rede primeiro |
+| Cache do app | `sw.js` | **Subir a versão `cr-vNN` a cada publicação** (hoje `cr-v57`; estava parado em v49 nas publicações v50 e v51); a estratégia é rede primeiro |
 | Termos e privacidade | `termos.html` | Versão de aceite `TERMOS_VERSAO = '1.0'` no `index.html`. Subir a versão obriga todos a aceitar de novo: só com aprovação do Alcionei |
 | Login e contas | Supabase `ciclo-da-riqueza` (região São Paulo, plano Pro), `supabase/contas.sql` | Tabelas `espacos`, `membros`, `convites`, `aceites`, `fila_espera`; o app só usa as funções `meu_espaco`, `criar_convite`, `ver_convite`, `aceitar_convite`, `registrar_aceite`, `pessoas_do_espaco` |
 | Dados financeiros (hoje) | Uma **planilha Google por espaço**, com Apps Script implantado como App da Web | O app chama `API?k=<chave>` (GET = ler tudo) e POST com `acao`: `lancar`, `lancarLote`, `editar`, `editarLote`, `excluir`, `classificar`, `confirmar`, `configurar`, `cartoes`, `meta`, `login`. O código do Apps Script **não está neste repositório** |
@@ -60,8 +60,8 @@ Remendo que some com a migração: `ajustarParcelas()` no `index.html` corrige n
 ```
 cd testes
 npm install
-npx playwright install chromium   # só na primeira vez
-npm test                          # banco + cálculos + gravar + migração + pluggy + avisos + parcelas + troca de senha + fonte
+npx playwright install chromium   # só na primeira vez (webkit também, para conferir no Safari)
+npm test                          # banco + cálculos + gravar + migração + pluggy + avisos + parcelas + troca de senha + fonte + visual
 ```
 
 - `banco.test.mjs`: roda `contas.sql` e `dados.sql` num Postgres local (PGlite) e confere o isolamento entre contas.
@@ -73,6 +73,15 @@ npm test                          # banco + cálculos + gravar + migração + pl
 - `parcelas.test.mjs`: lê `ajustarParcelas()` do próprio `index.html` e testa os casos reais de 09/12 (o teste recorta o código entre `function ajustarParcelas` e `async function buscar`: não pôr nada novo entre as duas).
 - `fonte.test.cjs`: abre o app no iPhone simulado em 09/12/2026 com a planilha e o Supabase simulados e confere que as telas Ciclo e Cartões saem iguais nas duas fontes e que, lendo do Supabase, o lançamento vai para a tabela do Supabase e nada vai para a planilha.
 - `senha.test.cjs`: abre o app num iPhone simulado com o Supabase simulado e testa os 6 jeitos de o link de troca de senha voltar. Se o ambiente já tiver um Playwright próprio, use `PLAYWRIGHT_MODULE=<caminho do playwright> npm run test:senha`.
+- `visual.test.cjs`: abre o modo demonstração num iPhone simulado (Chromium e, se instalado, WebKit/Safari) e confere o ciclo com fluxo animado, os níveis de efeitos (um celular lento simulado desce sozinho até o Mínimo; a escolha da pessoa vale mais), o botão + inteiro antes e depois de tocar, os ciclos da fatura que filtram a lista, que "reduzir movimento" para todas as animações e que nenhum texto do app diz "gasto".
+
+## Visual (10/12/2026)
+
+"Visual vivo", aprovado pelo Gabriel e pelo Alcionei: fundo em movimento, ciclo com pontos correndo nas ligações (mais grossas e rápidas quanto maior a fatia da receita; as duas voltas do ciclo têm a mesma espessura de propósito, o tamanho aparece na velocidade e nos cometas), atalhos arredondados que flutuam, barra de abas em cápsula, cartões de crédito com chip. Só CSS e SVG, sem biblioteca: o que se move usa `transform`/`opacity`, e tudo para com "reduzir movimento" (CSS `prefers-reduced-motion` e `MOVE_OK()` para os cometas SVG e a onda ao tocar). No Safari, `backdrop-filter` recorta o que passa da borda: o vidro da barra de abas fica em `.abas::before`, senão o + sai cortado.
+
+Efeitos visuais em três níveis, como a qualidade do vídeo no Netflix: **Completo**, **Leve** (sem o desfoque de vidro, fundo parado, sem cometas; o fluxo do ciclo continua) e **Mínimo** (nada se mexe). No **Automático** (padrão) `medirFluidez()` espera o app ficar pronto e parado (sem folha aberta nem carregando), mede 3 s de quadros e usa a mediana; desce um nível só com duas medições lentas seguidas (Completo → Leve abaixo de ~38 quadros por segundo, Leve → Mínimo abaixo de 20). Durante o uso só desce; o nível fica em `cr_fx_auto2` e depois de 7 dias tenta o Completo de novo (a v57 de 10/12 media durante o carregamento e derrubava o iPhone para o Mínimo; `cr_fx_auto` é apagado). "Reduzir movimento" do celular vale como Mínimo no Automático; um nível escolhido no app (`cr_fx`) vale mais. As regras do Mínimo são as de `prefers-reduced-motion` repetidas com `html.fx-min`: ao criar uma animação nova, pôr no bloco de reduzir movimento e no do Mínimo.
+
+**Configurações** (engrenagem `#bajustes` no topo, no lugar do Sair; `abrirAjustes()`): Aparência (efeitos visuais), Privacidade (só porcentagens, o mesmo do olho), Seus dados (receitas/cartões/contas fixas/meta quando dá para editar no app, saúde dos dados, atualizar), Conta (quem usa este celular, convidar para casal, termos, sair) e a versão do cache. Opção nova do app entra aqui.
 
 ## Publicar
 
