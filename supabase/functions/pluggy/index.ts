@@ -4,14 +4,18 @@
 //   * o agendamento (pg_cron, 7h e 21h): cabeçalho x-sync-segredo igual ao segredo SYNC_SEGREDO → todos os espaços
 //     com conexão; depois de cada um, os avisos do dia (pague-se primeiro, conexão com problema)
 //   * o agendamento de segunda 8h: o mesmo cabeçalho e { "acao": "resumo" } → resumo da semana por e-mail
+//   * o agendamento das 7h30: o mesmo cabeçalho e { "acao": "conferencia" } → conferência diária para o
+//     Gabriel (conferencia.js: erros do app e checagens dos dados; segredo CONFERENCIA_PARA)
 //   * o botão Atualizar do app: Authorization com o login da pessoa → só o espaço dela (sem e-mails)
 // { "teste": true } em qualquer um: não grava nem envia nada; devolve o que faria.
 // Segredos (Edge Functions › Secrets): PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET, SYNC_SEGREDO,
-// RESEND_API_KEY e AVISOS_REMETENTE (ex.: "Ciclo da Riqueza <avisos@ciclodariqueza.app.br>").
+// RESEND_API_KEY e AVISOS_REMETENTE (ex.: "Ciclo da Riqueza <avisos@ciclodariqueza.app.br>"),
+// CONFERENCIA_PARA (e-mails que recebem a conferência diária) e, opcional, CONFERENCIA_TUDO_CERTO = "nao".
 // "Verify JWT" desligado nesta função: a verificação é feita aqui.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { sincronizarEspaco, clientePluggy } from './sync.js';
-import { rodarAvisos, enviadorResend } from './avisos.js';
+import { rodarAvisos, enviadorResend, destinatarios } from './avisos.js';
+import { rodarConferencia } from './conferencia.js';
 import '../_shared/calculos.js';   // cópia de calculos.js do app (o teste confere que é igual): define globalThis.CicloCalc
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-sync-segredo', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -36,6 +40,16 @@ Deno.serve(async req => {
     try { return await rodarAvisos({ db, calc, espacoId, tipo, enviar }); }
     catch (e) { return { espacoId, tipo, msg: 'ERRO nos avisos — ' + ((e as Error).message || String(e)) }; }
   };
+
+  // conferência diária (só o agendamento)
+  if (corpo.acao === 'conferencia') {
+    if (!agendado) return resposta({ ok: false, erro: 'só o agendamento pede a conferência' }, 401);
+    try {
+      const para = destinatarios({ emails: Deno.env.get('CONFERENCIA_PARA') || '' });
+      const tudoCertoPorEmail = !/^n(ao|ão|o)?$/i.test(Deno.env.get('CONFERENCIA_TUDO_CERTO') || '');
+      return resposta(await rodarConferencia({ db, calc, enviar, para, tudoCertoPorEmail }));
+    } catch (e) { return resposta({ ok: false, erro: (e as Error).message || String(e) }, 500); }
+  }
 
   // resumo da semana (só o agendamento)
   if (corpo.acao === 'resumo') {

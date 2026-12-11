@@ -2282,6 +2282,72 @@ function destravarTela() {
 }
 window.addEventListener('error', () => setTimeout(destravarTela, 50));
 window.addEventListener('unhandledrejection', () => setTimeout(destravarTela, 50));
+// ================================================================ ERROS DO APP (conferência diária)
+// Erro não tratado → tabela erros_app do Supabase (supabase/conferencia.sql); a conferência das 7h30
+// agrupa e manda ao Gabriel. Vai só a mensagem limpa (sem valores, e-mails, textos entre aspas nem
+// endereços com parâmetros), onde no código, a tela, o aparelho resumido e a versão do cache: nada
+// do que a pessoa digitou nem dados financeiros. No máximo 5 por abertura do app, sem repetir a
+// mesma mensagem. Sem login no Supabase, espera numa fila local (até 10) e vai no próximo login.
+// Testado em testes/erros.test.mjs (o teste recorta daqui até o fim do bloco: manter os marcadores).
+const ERROS = { max: 5, n: 0, vistos: new Set(), fila: 'cr_erros_fila', versao: '' };
+function limparErro(m) {
+  return String(m == null ? '' : m)
+    .replace(/(https?:\/\/[^\s?#'"()]+)[?#][^\s'"()]*/g, '$1')                        // endereço sem parâmetros
+    .replace(/[^\s@'"()<>,;:]+@[^\s@'"()<>,;:]+\.[a-z]{2,}/gi, '[e-mail]')
+    .replace(/(["'`])([^"'`\n]*)\1/g, (x, a, t) => (/^[a-z_$][\w$.]{0,40}$/.test(t) ? x : a + '…' + a))   // entre aspas: só nomes do código
+    .replace(/R\$\s*/g, '').replace(/\d[\d.,]{2,}/g, '#')                              // valores e números longos
+    .replace(/\s+/g, ' ').trim().slice(0, 300) || 'erro sem mensagem';
+}
+function aparelhoResumo(ua, app) {
+  ua = String(ua || '');
+  const so = /iPhone|iPad|iPod/.test(ua) ? 'iOS ' + ((ua.match(/OS (\d+)[_.]/) || [])[1] || '') : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android (\d+)/) || [])[1] || '')
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'outro';
+  const nav = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'outro';
+  return (so.trim() + ' · ' + nav + (app ? ' · app' : '')).slice(0, 60);
+}
+// "salvarLanc @ index.html:2301:17": a primeira linha do caminho do erro que cita um arquivo
+function origemErro(err, arq, lin, col) {
+  const pilha = String((err && err.stack) || '');
+  const m = pilha.match(/([\w.-]+\.(?:html|m?js))(?:[?#][^:\s)]*)?:(\d+):(\d+)/);
+  const fn = (pilha.match(/^\s*at ([\w$.<>]+) \(/m) || pilha.match(/^([\w$.<>]+)@/m) || [])[1];
+  const lugar = m ? m[1] + ':' + m[2] + ':' + m[3] : arq ? String(arq).split(/[?#]/)[0].split('/').pop() + ':' + (lin || 0) + ':' + (col || 0) : '';
+  return ((fn ? fn + ' @ ' : '') + lugar).slice(0, 160);
+}
+function registrarErro(msg, origem, tipo) {
+  try {
+    if (DEMO || !contaOn()) return;
+    const mensagem = limparErro(msg);
+    if (/ResizeObserver loop|^Script error\.?$/i.test(mensagem)) return;   // aviso do navegador / erro de outro site sem detalhes
+    const k = mensagem + '|' + origem;
+    if (ERROS.vistos.has(k) || ERROS.n >= ERROS.max) return;
+    ERROS.vistos.add(k); ERROS.n++;
+    const app = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+    let tela = 'entrada';
+    try { if (est && est.tela && document.getElementById('main')) tela = String(est.tela).slice(0, 40); } catch (x) { /* erro antes de o app montar */ }
+    const fila = JSON.parse(localStorage.getItem(ERROS.fila) || '[]');
+    fila.push({ tipo, mensagem, origem: origem || null, tela, aparelho: aparelhoResumo(navigator.userAgent, app) });
+    localStorage.setItem(ERROS.fila, JSON.stringify(fila.slice(-10)));
+    setTimeout(enviarErros, 1500);
+  } catch (x) {}
+}
+async function enviarErros() {
+  try {
+    const fila = JSON.parse(localStorage.getItem(ERROS.fila) || '[]');
+    if (!fila.length || enviarErros.ocupado || !contaOn()) return;
+    // só com login no Supabase: sem sessão guardada, não carrega a biblioteca à toa
+    if (!sbCli && !Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).some(k => /^sb-.+-auth-token$/.test(k))) return;
+    enviarErros.ocupado = true;
+    if (!ERROS.versao && window.caches) ERROS.versao = ((await caches.keys()).filter(k => /^cr-v\d+$/.test(k)).sort((a, b) => b.slice(4) - a.slice(4))[0]) || '';
+    const c = await supa(), { data } = await c.auth.getSession();
+    if (!data || !data.session) return;
+    const { error } = await c.from('erros_app').insert(fila.map(e => Object.assign({}, e, { versao: ERROS.versao || null })));
+    if (!error) localStorage.setItem(ERROS.fila, '[]');
+  } catch (x) {} finally { enviarErros.ocupado = false; }
+}
+window.addEventListener('error', e => { if (e && (e.error || e.message)) registrarErro(e.message || (e.error && e.error.message), origemErro(e.error, e.filename, e.lineno, e.colno), 'erro'); });
+window.addEventListener('unhandledrejection', e => { const r = e && e.reason; registrarErro((r && r.message) || r, origemErro(r), 'promessa'); });
+setTimeout(enviarErros, 4000);   // o que ficou na fila da última vez
+// ================================================================ FIM DOS ERROS DO APP
 document.addEventListener('visibilitychange', () => { if (!document.hidden) destravarTela(); });
 window.addEventListener('pageshow', () => destravarTela());
 async function salvarLanc(e) {
