@@ -34,6 +34,8 @@ function gastoNoCodigo() {
 (async () => {
   const g = gastoNoCodigo();
   ok(g.length === 0, 'nenhum texto do app diz "gasto" (Receita e Despesa)', g.slice(0, 3).join(' | '));
+  const termos = fs.readFileSync(path.join(raiz, 'termos.html'), 'utf8').replace(/<[^>]+>/g, ' ');
+  ok(!/gast/i.test(termos), 'termos e privacidade também dizem despesa, nunca gasto', (termos.match(/.{25}gast.{15}/i) || [''])[0]);
 
   const motores = [['Chromium', pw.chromium, 'iPhone 14 Pro']];
   try { const w = await pw.webkit.launch(); await w.close(); motores.push(['WebKit (Safari)', pw.webkit, 'iPhone 14 Pro']); }
@@ -42,12 +44,14 @@ function gastoNoCodigo() {
   for (const [nome, motor, aparelho] of motores) {
     console.log(nome);
     const b = await motor.launch();
-    // fx: nível de efeitos escolhido antes de abrir (null = Automático); lento: simula um celular fraco (cada quadro leva 45 ms)
+    // fx: nível de efeitos escolhido antes de abrir (null = Automático)
+    // lento: true = celular fraco (cada quadro leva uns 60 ms o tempo todo); 'inicio' = só o carregamento pesa (5 s de quadros de 200 ms), como no iPhone em 11/12
     const abrir = async (extra = {}, { fx = 'completo', lento = false } = {}) => {
       const ctx = await b.newContext({ ...pw.devices[aparelho], ...extra }), p = await ctx.newPage(), erros = [];
       await ctx.addInitScript(([fx, lento]) => {
-        if (!sessionStorage.getItem('fx-pronto')) { sessionStorage.setItem('fx-pronto', '1'); localStorage.removeItem('cr_fx_auto'); if (fx) localStorage.setItem('cr_fx', fx); }
-        if (lento) { const pesa = () => { const t = performance.now(); while (performance.now() - t < 45); requestAnimationFrame(pesa); }; requestAnimationFrame(pesa); }
+        if (!sessionStorage.getItem('fx-pronto')) { sessionStorage.setItem('fx-pronto', '1'); localStorage.removeItem('cr_fx_auto2'); if (fx) localStorage.setItem('cr_fx', fx); }
+        if (lento) { const ate = lento === 'inicio' ? performance.now() + 5000 : Infinity, ms = lento === 'inicio' ? 200 : 60;
+          const pesa = () => { const t = performance.now(); if (t > ate) return; while (performance.now() - t < ms); requestAnimationFrame(pesa); }; requestAnimationFrame(pesa); }
       }, [fx, lento]);
       // o teste corta a internet: falha de rede da IA (só no WebKit vira erro) não é erro do app
       p.on('pageerror', e => { if (!/access control checks|Failed to fetch|Load failed|NetworkError/.test(e.message)) erros.push(e.message); });
@@ -98,9 +102,25 @@ function gastoNoCodigo() {
     await p.tap('[data-extcic="Padrão de vida"]'); await espera(500); await p.tap('[data-extcic="Padrão de vida"]'); await espera(500);
     ok(await p.$$eval('#folha li[data-ver]', l => l.length) === todos, 'tocar de novo no mesmo ciclo tira o filtro');
 
+    // Configurações: engrenagem no topo com aparência, privacidade, dados e conta
+    await p.evaluate(() => fecharLanc()); await p.waitForFunction(() => !document.querySelector('.folha.on')).catch(() => {}); await espera(300);
+    ok(await p.getAttribute('#bajustes', 'aria-label') === 'Configurações', 'engrenagem de Configurações no topo');
+    await p.tap('#bajustes'); await espera(700);
+    const aj = await p.evaluate(() => ({ titulo: document.querySelector('#folha h2').textContent, secoes: [...document.querySelectorAll('#folha .aj-t')].map(x => x.textContent),
+      itens: [...document.querySelectorAll('#folha [data-aj]')].map(x => x.dataset.aj), efx: document.querySelectorAll('#folha [data-efx]').length }));
+    ok(aj.titulo === 'Configurações' && ['Aparência', 'Privacidade', 'Seus dados', 'Conta'].every(t => aj.secoes.includes(t)), 'Configurações com Aparência, Privacidade, Seus dados e Conta', aj.secoes.join(', '));
+    ok(aj.efx === 4 && ['pct', 'saude', 'atualizar', 'termos', 'sair'].every(t => aj.itens.includes(t)), 'efeitos visuais, só porcentagens, saúde dos dados, atualizar, termos e sair', aj.itens.join(', '));
+    const antesPct = await p.evaluate(() => est.soPct);
+    await p.tap('#folha [data-aj="pct"]'); await espera(400);
+    ok(await p.evaluate(() => est.soPct) === !antesPct && await p.getAttribute('#folha [data-aj="pct"]', 'aria-pressed') === String(!antesPct), '"Mostrar só porcentagens" liga e desliga pelas Configurações');
+    await p.tap('#folha [data-aj="pct"]'); await espera(300);
+    const textoAjustes = await p.evaluate(() => document.querySelector('#folha').innerText);
+    await p.tap('#folha [data-aj="saude"]'); await espera(900);
+    ok(await p.$('.folha.on') !== null && await p.evaluate(() => document.querySelector('#folha h2').textContent) !== 'Configurações', 'item de dados abre a folha certa');
+
     // textos das telas e folhas: nada de "gasto"
     await p.evaluate(() => fecharLanc()); await espera(300);
-    const vistos = [];
+    const vistos = [textoAjustes];
     for (const t of ['ciclo', 'mes', 'cartoes', 'desafio']) { await p.evaluate(t => irPara(t), t); await espera(400); vistos.push(await p.evaluate(() => document.querySelector('#main').innerText + ' ' + [...document.querySelectorAll('[aria-label],[placeholder]')].map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('placeholder') || '')).join(' '))); }
     await p.evaluate(() => { novo.tipo = 'Despesa'; novoLanc(); }); await espera(500);
     vistos.push(await p.evaluate(() => document.querySelector('#folha').innerText + ' ' + [...document.querySelectorAll('#folha [aria-label],#folha [placeholder]')].map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('placeholder') || '')).join(' ')));
@@ -111,17 +131,29 @@ function gastoNoCodigo() {
     await ctx.close();
 
     // reduzir movimento: nada se mexe
-    const r = await abrir({ reducedMotion: 'reduce' });
+    const r = await abrir({ reducedMotion: 'reduce' }, { fx: null });
     await r.p.click('#bcab'); await espera(400);
     const mov = await r.p.evaluate(() => ({ rodando: document.getAnimations().filter(a => a.playState === 'running').length, cometas: document.querySelectorAll('animateMotion').length }));
     ok(mov.rodando === 0 && mov.cometas === 0, 'com "reduzir movimento" nenhuma animação roda', JSON.stringify(mov));
-    ok(await nivel(r.p) === 'minimo', '"reduzir movimento" do celular vale como Mínimo mesmo escolhendo Completo');
+    ok(await nivel(r.p) === 'minimo', 'no Automático, "reduzir movimento" do celular vale como Mínimo');
+    await r.p.tap('#bajustes'); await espera(600);
+    ok(/Reduzir movimento/.test(await r.p.textContent('#efxNota')), 'Configurações explicam que o celular está com "Reduzir movimento"');
+    await r.p.tap('[data-efx="completo"]'); await espera(400);
+    ok(await nivel(r.p) === 'completo', 'escolhendo Completo no app, os efeitos voltam mesmo com "reduzir movimento"');
     await r.ctx.close();
+
+    // o carregamento pesado do começo não pode derrubar os efeitos (no iPhone, em 11/12, a v57 caía no Mínimo)
+    const c = await abrir({}, { fx: null, lento: 'inicio' });
+    await espera(12000);
+    ok(await nivel(c.p) === 'completo', 'celular bom com começo pesado continua no Completo', JSON.stringify(await c.p.evaluate(() => FX.ultima)));
+    await c.ctx.close();
 
     // efeitos visuais no automático: num celular que engasga, o app desce sozinho até o Mínimo
     const l = await abrir({}, { fx: null, lento: true });
     ok(await nivel(l.p) === 'completo', 'automático começa no Completo');
-    await l.p.waitForFunction(() => document.documentElement.dataset.fx === 'minimo', null, { timeout: 25000 }).catch(() => {});
+    await l.p.waitForFunction(() => document.documentElement.dataset.fx === 'leve', null, { timeout: 30000 }).catch(() => {});
+    ok(await nivel(l.p) === 'leve', 'celular lento: primeiro desce para o Leve', JSON.stringify(await l.p.evaluate(() => FX.ultima)));
+    await l.p.waitForFunction(() => document.documentElement.dataset.fx === 'minimo', null, { timeout: 30000 }).catch(() => {});
     const med = await l.p.evaluate(() => FX.ultima);
     ok(await nivel(l.p) === 'minimo', 'celular lento: desce para Leve e depois para Mínimo sozinho', JSON.stringify(med));
     await l.p.click('#bcab').catch(() => {}); await espera(300);
@@ -130,8 +162,8 @@ function gastoNoCodigo() {
     await l.p.goto(`http://127.0.0.1:${PORTA}/index.html?demo=otimo`); await l.p.waitForSelector('.abas'); await espera(300);
     ok(await nivel(l.p) === 'minimo', 'ao abrir de novo, já começa no nível que funcionou');
     // a escolha da pessoa vale mais que a medição
-    await l.p.evaluate(() => abrirSaude()); await espera(600);
-    ok(await l.p.$('#folha [data-efx="auto"][aria-pressed="true"]') !== null, 'folha de configuração mostra Efeitos visuais em Automático');
+    await l.p.tap('#bajustes'); await espera(700);
+    ok(await l.p.$('#folha [data-efx="auto"][aria-pressed="true"]') !== null, 'Configurações mostram Efeitos visuais em Automático');
     ok(/Agora: Mínimo/.test(await l.p.textContent('#efxNota')), 'nota diz o nível que o automático escolheu');
     await l.p.tap('[data-efx="completo"]'); await espera(400);
     ok(await nivel(l.p) === 'completo' && await l.p.getAttribute('[data-efx="completo"]', 'aria-pressed') === 'true', 'escolher Completo liga tudo na hora');
@@ -141,7 +173,7 @@ function gastoNoCodigo() {
     ok(await nivel(l.p) === 'completo', 'escolhido Completo, o app não desce sozinho mesmo engasgando');
     await l.p.goto(`http://127.0.0.1:${PORTA}/index.html?demo=otimo`); await l.p.waitForSelector('.abas'); await espera(300);
     ok(await nivel(l.p) === 'completo', 'a escolha fica guardada no celular');
-    await l.p.evaluate(() => abrirSaude()); await espera(600); await l.p.tap('[data-efx="leve"]'); await espera(400);
+    await l.p.tap('#bajustes'); await espera(700); await l.p.tap('[data-efx="leve"]'); await espera(400);
     const leve = await l.p.evaluate(() => ({ vidro: getComputedStyle(document.querySelector('.abas'), '::before').backdropFilter || getComputedStyle(document.querySelector('.abas'), '::before').webkitBackdropFilter,
       fundo: getComputedStyle(document.querySelector('.fundo-vivo i')).animationName, cometas: document.querySelectorAll('.diagrama animateMotion').length, fluxo: document.querySelectorAll('.diagrama .fluxo').length }));
     ok(leve.vidro === 'none' && leve.fundo === 'none' && leve.cometas === 0 && leve.fluxo >= 6, 'Leve: sem vidro, fundo parado, sem cometas e com o fluxo do ciclo', JSON.stringify(leve));

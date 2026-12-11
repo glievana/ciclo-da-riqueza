@@ -513,7 +513,7 @@ main{padding-bottom:calc(124px + var(--safe-b))}
 
 /* topo: botões redondos, ponto de saúde que respira, setas do mês */
 .acoes .pilula{height:38px;min-width:38px;justify-content:center;padding:0 11px;transition:transform .25s var(--mola),border-color .25s}
-.acoes .pilula#sync,.acoes .pilula#bsair{width:38px;padding:0}
+.acoes .pilula#sync,.acoes .pilula#bajustes{width:38px;padding:0}
 #olho svg{transition:transform .35s var(--mola)}#olho[aria-pressed="true"] svg{transform:scale(1.1)}
 .ola .pt.ok{animation:respiraPt 2.8s ease-in-out infinite}
 @keyframes respiraPt{0%,100%{box-shadow:0 0 0 0 rgba(79,179,122,.55)}50%{box-shadow:0 0 0 5px rgba(79,179,122,0)}}
@@ -793,6 +793,17 @@ html.fx-min .graf polyline,html.fx-min .graf path[fill="none"]{stroke-dashoffset
 html.fx-min .btn::after,html.fx-min .selo.ganho::after,html.fx-min .veredito-mes.vm-ok::after,html.fx-min .fr-mic::before,html.fx-min .fr-mic::after{display:none}
 html.fx-min .folha,html.fx-min .toast,html.fx-min .lista li.clic,html.fx-min .cc,html.fx-min .seg button,html.fx-min .chips button{transition:none}
 .efx .seg button{font-size:13px}
+
+/* Configurações */
+.aj-t{margin:18px 4px 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ouro2)}
+.folha .efx{margin-top:0}
+.lista li.aj{cursor:pointer}
+.lista li.aj .v{color:var(--cinza);font-size:20px;font-weight:400}
+.chave{display:inline-block;width:46px;height:28px;border-radius:99px;background:rgba(243,237,227,.14);position:relative;transition:background-color .25s;vertical-align:middle}
+.chave::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--marfim);transition:transform .25s var(--mola)}
+.chave[data-on="true"]{background:var(--ouro)}.chave[data-on="true"]::after{transform:translateX(18px)}
+.aj-sobre{text-align:center;margin:18px 0 6px;opacity:.7}
+html.fx-min .chave,html.fx-min .chave::after{transition:none}
 </style>
 </head>
 <body>
@@ -813,15 +824,21 @@ html.fx-min .folha,html.fx-min .toast,html.fx-min .lista li.clic,html.fx-min .cc
 })();
 const API = (() => { try { return localStorage.getItem('cr_api'); } catch (x) { return null; } })() || 'https://script.google.com/macros/s/AKfycbwwsXhmrX7bmAaDIj0nTk8NUWSQuNEboqksdKFRZy8KjbhnumJcc4iewzm_Cn3IYIA6FA/exec';
 const DEMO = /[?&]demo/.test(location.search);
-// Efeitos visuais, como a qualidade do vídeo no Netflix: Completo, Leve ou Mínimo. No Automático o app mede se a
-// tela roda liso nos primeiros segundos e desce um nível sozinho se engasgar (durante o uso só desce; quem desceu
-// tenta o Completo de novo depois de 7 dias). "Reduzir movimento" do celular sempre vale como Mínimo.
+// Efeitos visuais, como a qualidade do vídeo no Netflix: Completo, Leve ou Mínimo. No Automático o app espera a tela
+// ficar pronta e parada, mede o tempo típico de cada quadro (a mediana: um engasgo do carregamento não conta) e desce
+// um nível se a tela não rodar liso em duas medições seguidas. Durante o uso só
+// desce; o nível fica guardado e depois de 7 dias o app tenta o Completo de novo. "Reduzir movimento" do celular vale
+// como Mínimo no Automático; um nível escolhido pela pessoa aqui no app vale mais.
 const FX_NIVEIS = ['completo', 'leve', 'minimo'];
 const SISTEMA_PARADO = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-const FX = { auto: 'completo', medindo: false };
-try { const a = JSON.parse(localStorage.getItem('cr_fx_auto') || 'null'); if (a && FX_NIVEIS.includes(a.n) && Date.now() - a.t < 7 * 864e5) FX.auto = a.n; } catch (x) {}
+const FX = { auto: 'completo', medindo: false, lentas: 0 };
+try {
+  localStorage.removeItem('cr_fx_auto');   // medição antiga (v57 do dia 10/12) descia cedo demais no iPhone
+  const a = JSON.parse(localStorage.getItem('cr_fx_auto2') || 'null');
+  if (a && FX_NIVEIS.includes(a.n) && Date.now() - a.t < 7 * 864e5) FX.auto = a.n;
+} catch (x) {}
 const fxEscolha = () => { try { const v = localStorage.getItem('cr_fx'); return FX_NIVEIS.includes(v) ? v : 'auto'; } catch (x) { return 'auto'; } };
-const fxNivel = () => SISTEMA_PARADO() ? 'minimo' : fxEscolha() === 'auto' ? FX.auto : fxEscolha();
+const fxNivel = () => fxEscolha() !== 'auto' ? fxEscolha() : SISTEMA_PARADO() ? 'minimo' : FX.auto;
 const MOVE_OK = () => fxNivel() !== 'minimo';
 const COMETAS_OK = () => fxNivel() === 'completo';
 function aplicarFx() {
@@ -829,30 +846,37 @@ function aplicarFx() {
   h.classList.toggle('fx-leve', n !== 'completo'); h.classList.toggle('fx-min', n === 'minimo'); h.dataset.fx = n;
   if (n !== 'completo') document.querySelectorAll('.diagrama .cometa').forEach(g => g.remove());
 }
-function medirFluidez(tentativa = 0) {
-  if (FX.medindo || fxEscolha() !== 'auto' || SISTEMA_PARADO() || FX.auto === 'minimo' || !window.requestAnimationFrame || tentativa > 3) return;
+const appPronto = () => !!document.querySelector('.abas') && !document.querySelector('main.carregando, .folha.on') && !document.hidden;
+function medirFluidez(tentativa = 0, espera = 0) {
+  if (FX.medindo || fxEscolha() !== 'auto' || SISTEMA_PARADO() || FX.auto === 'minimo' || !window.requestAnimationFrame || tentativa > 5) return;
+  if (!appPronto()) { if (espera < 120) setTimeout(() => medirFluidez(tentativa, espera + 1), 1000); return; }   // espera o app carregar
   FX.medindo = true;
-  let ini = 0, ant = 0, quadros = 0, longos = 0;
+  let ini = 0, ant = 0; const dts = [];
   const passo = t => {
-    if (document.hidden || (ant && t - ant > 1000)) { FX.medindo = false; setTimeout(() => medirFluidez(tentativa + 1), 1500); return; }   // app em segundo plano: mede de novo
+    if (!appPronto() || (ant && t - ant > 1000)) { FX.medindo = false; setTimeout(() => medirFluidez(tentativa + 1), 2000); return; }   // o app mudou de estado: mede de novo
     if (!ini) { ini = ant = t; requestAnimationFrame(passo); return; }
-    const dt = t - ant; ant = t; quadros++; if (dt > 50) longos++;
-    if (t - ini < 2500) { requestAnimationFrame(passo); return; }
+    dts.push(t - ant); ant = t;
+    if (t - ini < 3000) { requestAnimationFrame(passo); return; }
     FX.medindo = false;
-    const fps = quadros * 1000 / (t - ini), engasgos = longos / quadros, n = FX.auto;
-    FX.ultima = { fps: Math.round(fps), engasgos: Math.round(engasgos * 100) / 100, nivel: n };
-    const desce = n === 'completo' ? fps < 45 || engasgos > 0.1 : fps < 25 || engasgos > 0.25;
-    if (!desce || fxEscolha() !== 'auto') return;
+    const med = dts.slice().sort((a, b) => a - b)[Math.floor(dts.length / 2)], n = FX.auto;
+    FX.ultima = { fps: Math.round(1000 / med), quadros: dts.length, nivel: n };
+    // Completo → Leve abaixo de ~38 quadros por segundo; Leve → Mínimo abaixo de 20. Sempre duas medições seguidas
+    // (um carregamento pesado no começo não derruba os efeitos).
+    FX.lentas = med > (n === 'completo' ? 26 : 50) ? FX.lentas + 1 : 0;
+    if (FX.lentas === 1) { setTimeout(() => medirFluidez(), 1500); return; }
+    if (FX.lentas < 2 || fxEscolha() !== 'auto') return;
+    FX.lentas = 0;
     FX.auto = n === 'completo' ? 'leve' : 'minimo';
-    try { localStorage.setItem('cr_fx_auto', JSON.stringify({ n: FX.auto, t: Date.now() })); } catch (x) {}
+    try { localStorage.setItem('cr_fx_auto2', JSON.stringify({ n: FX.auto, t: Date.now() })); } catch (x) {}
     aplicarFx(); const nt = document.getElementById('efxNota'); if (nt) nt.textContent = notaEfeitos();
-    if (FX.auto === 'leve') setTimeout(() => medirFluidez(), 1200);
+    if (FX.auto === 'leve') setTimeout(() => medirFluidez(), 1500);
   };
-  setTimeout(() => requestAnimationFrame(passo), 1200);
+  setTimeout(() => requestAnimationFrame(passo), 2000);
 }
 function notaEfeitos() {
-  if (SISTEMA_PARADO()) return 'O celular está com "Reduzir movimento" ligado: nada se mexe no app.';
-  const e = fxEscolha(), nome = { completo: 'Completo', leve: 'Leve', minimo: 'Mínimo' }[fxNivel()];
+  const e = fxEscolha();
+  if (SISTEMA_PARADO() && e === 'auto') return 'O celular está com "Reduzir movimento" ligado, então o app fica parado. Para ver os efeitos mesmo assim, escolha um nível aqui.';
+  const nome = { completo: 'Completo', leve: 'Leve', minimo: 'Mínimo' }[fxNivel()];
   if (e === 'auto') return `O app mede se a tela roda liso e ajusta sozinho, como a qualidade do vídeo no Netflix. Agora: ${nome}.`;
   return { completo: 'Todos os efeitos ligados.', leve: 'Sem o desfoque de vidro e sem o fundo em movimento. O ciclo continua com o fluxo.', minimo: 'Nada se mexe. Bom para celulares mais simples ou para economizar bateria.' }[e];
 }
@@ -864,7 +888,7 @@ function blocoEfeitos() {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-efx]'); if (!b) return;
   const v = b.dataset.efx;
-  try { if (v === 'auto') { localStorage.removeItem('cr_fx'); localStorage.removeItem('cr_fx_auto'); FX.auto = 'completo'; } else localStorage.setItem('cr_fx', v); } catch (x) {}
+  try { if (v === 'auto') { localStorage.removeItem('cr_fx'); localStorage.removeItem('cr_fx_auto2'); FX.auto = 'completo'; FX.lentas = 0; } else localStorage.setItem('cr_fx', v); } catch (x) {}
   aplicarFx();
   document.querySelectorAll('[data-efx]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   const nt = document.getElementById('efxNota'); if (nt) nt.textContent = notaEfeitos();
@@ -1113,6 +1137,7 @@ const ico = {
   sync: '<path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5"/><path d="M5 3v4h4M19 21v-4h-4"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   sair: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 17l-5-5 5-5M5 12h11"/>',
+  engrenagem: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   alerta: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
   okI: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
@@ -1375,7 +1400,7 @@ function login(msg) {
 // ---------------- estrutura
 function montar() {
   $('#raiz').innerHTML = `<header class="topo"><div class="topo-l"><div><h1>Ciclo da Riqueza</h1><button type="button" class="ola" id="ola" data-acao="saude"></button></div>
-      <div class="acoes"><button class="pilula" id="olho"></button><button class="pilula" id="sync" aria-label="Atualizar">${svg('sync')}</button><button class="pilula" id="bsair" aria-label="Sair">${svg('sair')}</button></div></div>
+      <div class="acoes"><button class="pilula" id="olho"></button><button class="pilula" id="sync" aria-label="Atualizar">${svg('sync')}</button><button class="pilula" id="bajustes" aria-label="Configurações">${svg('engrenagem')}</button></div></div>
       <nav class="periodos" id="per" aria-label="Escolher período"></nav></header>
     <main id="main"></main>
     <nav class="abas" aria-label="Telas">
@@ -1388,7 +1413,7 @@ function montar() {
   document.querySelectorAll('.aba[data-t]').forEach(b => b.onclick = () => irPara(b.dataset.t));
   $('#olho').onclick = () => { est.soPct = !est.soPct; localStorage.setItem(LS.pct, est.soPct ? '1' : '0'); render(); };
   $('#sync').onclick = () => carregar(true);
-  $('#bsair').onclick = () => { if (confirmarSaida()) sair(); };
+  $('#bajustes').onclick = abrirAjustes;
   (() => {   // + abre os atalhos; segurar o + abre direto a despesa
     const b = $('#bmais'); let t = null, longo = false;
     const ini = () => { longo = false; clearTimeout(t); t = setTimeout(() => { longo = true; novo.tipo = 'Despesa'; novoLanc(); if (navigator.vibrate) navigator.vibrate(15); }, 550); };
@@ -2869,7 +2894,6 @@ function abrirSaude() {
         <li><span class="t">Contas fixas<small>${c.fixas.length ? esc(c.fixas.map(x => x.nome).join(', ')) : 'nenhuma'}</small></span></li>
         <li><span class="t">Meta de investimento<small>${pct(est.d.ciclo ? est.d.ciclo.meta : c.meta)} da receita</small></span></li></ul></div>
       <p class="nota">Sem banco conectado: os lançamentos são feitos aqui no app. Os salários previstos entram sozinhos todo dia às 6h.</p>
-      ${blocoEfeitos()}
       <button class="btn" type="button" id="bcfg">Ajustar configuração</button>
       <button class="btn claro" type="button" id="bquem">Trocar quem está usando este celular</button>
       ${contaOn() && localStorage.getItem('cr_conta_user') ? `${localStorage.getItem('cr_papel') ? '' : '<button class="btn claro" type="button" id="bconv">Usar em casal: convidar</button>'}
@@ -2895,11 +2919,51 @@ function abrirSaude() {
       return `<li><span class="marca ${cls}">${svg(cls === 'ok' ? 'okI' : 'alerta')}</span><span class="t">${esc(f)}<small>${d ? dataBr(d) + (dias === 0 ? ' (hoje)' : dias === 1 ? ' (ontem)' : ' (' + dias + ' dias atrás)') : 'nenhum ainda'}</small></span></li>`;
     }).join('')}</ul></div>
     <p class="nota">Última sincronização: ${esc(s.ultimaSync || est.d.ultimaSync || '—')}. Os bancos são lidos às 7h e às 21h.</p>
-    ${g.cls === 'neg' ? `<p class="nota">Para reconectar: abram o Meu Pluggy com a conta da Adna, entrem no banco marcado em vermelho e refaçam o login. Na próxima sincronização volta ao normal.</p>` : ''}
-    ${blocoEfeitos()}`;
+    ${g.cls === 'neg' ? `<p class="nota">Para reconectar: abram o Meu Pluggy com a conta da Adna, entrem no banco marcado em vermelho e refaçam o login. Na próxima sincronização volta ao normal.</p>` : ''}`;
   $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
   mostrarFolha('Saúde dos dados');
 }
+
+// ---------------- CONFIGURAÇÕES (engrenagem no topo): aparência, privacidade, dados, conta e sobre
+function abrirAjustes() {
+  const logado = contaOn() && localStorage.getItem('cr_conta_user');
+  const item = (id, t, sub, v) => `<li class="clic aj" data-aj="${id}" role="button" tabindex="0"><span class="t">${t}${sub ? `<small>${sub}</small>` : ''}</span><span class="v">${v || '›'}</span></li>`;
+  const dados = [
+    piloto() ? item('ajustar', 'Receitas, cartões, contas fixas e meta', 'O que o app usa para montar o ciclo') : '',
+    item('saude', piloto() && !cfgApp().pluggy ? 'Resumo da configuração' : 'Saúde dos dados', piloto() && !cfgApp().pluggy ? 'Quem usa, cartões, contas fixas e meta' : 'Conexões com os bancos e última leitura'),
+    item('atualizar', 'Atualizar agora', 'Buscar de novo os lançamentos')].join('');
+  const conta = [
+    piloto() ? item('quem', 'Quem está usando este celular', esc(localStorage.getItem(LS.nome) || '')) : '',
+    logado && !localStorage.getItem('cr_papel') ? item('convidar', 'Usar em casal', 'Convidar a outra pessoa') : '',
+    item('termos', 'Termos e privacidade'),
+    item('sair', DEMO ? 'Sair da demonstração' : 'Sair', DEMO ? '' : (logado ? 'Sair da conta neste celular' : ''), '')].join('');
+  $('#folha').innerHTML = `<div class="folha-topo" id="ftopo"><div class="alca"></div><div class="lin"><h2>Configurações</h2><button type="button" class="fechar" id="fx" aria-label="Fechar">${svg('x', 2.4)}</button></div></div>
+    <p class="aj-t">Aparência</p>${blocoEfeitos()}
+    <p class="aj-t">Privacidade</p><div class="cartao"><ul class="lista">${item('pct', 'Mostrar só porcentagens', 'Esconde os valores em reais (o mesmo do olho no topo)', `<span class="chave" aria-hidden="true" data-on="${est.soPct}"></span>`)}</ul></div>
+    <p class="aj-t">Seus dados</p><div class="cartao"><ul class="lista">${dados}</ul></div>
+    <p class="aj-t">Conta</p><div class="cartao"><ul class="lista">${conta}</ul></div>
+    <p class="nota aj-sobre" id="ajVersao">Ciclo da Riqueza</p>`;
+  $('#fx').onclick = fecharLanc; arrastarParaFechar($('#ftopo'));
+  const pct = $('#folha [data-aj="pct"]'); if (pct) pct.setAttribute('aria-pressed', String(est.soPct));
+  if (window.caches) caches.keys().then(k => { const v = k.map(x => (x.match(/^cr-v(\d+)$/) || [])[1]).filter(Boolean).sort((a, b) => b - a)[0]; const el = $('#ajVersao'); if (v && el) el.textContent = 'Ciclo da Riqueza · versão ' + v; }).catch(() => {});
+  mostrarFolha('Configurações');
+}
+document.addEventListener('click', e => {
+  const li = e.target.closest && e.target.closest('#folha [data-aj]'); if (!li) return;
+  const a = li.dataset.aj;
+  if (a === 'pct') { est.soPct = !est.soPct; localStorage.setItem(LS.pct, est.soPct ? '1' : '0'); li.setAttribute('aria-pressed', String(est.soPct)); const c = li.querySelector('.chave'); if (c) c.dataset.on = String(est.soPct); render(); return; }
+  if (a === 'termos') { window.open('termos.html', '_blank', 'noopener'); return; }
+  if (a === 'atualizar') { fecharLanc(); const b = $('#sync'); if (b) setTimeout(() => b.click(), 250); return; }
+  if (a === 'sair') { fecharLanc(); if (confirmarSaida()) setTimeout(sair, 250); return; }
+  fecharLanc();
+  setTimeout(() => {
+    if (a === 'ajustar') telaConfig(true);
+    else if (a === 'saude') abrirSaude();
+    else if (a === 'quem') escolherQuem();
+    else if (a === 'convidar') abrirConvite();
+  }, 320);
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#folha [data-aj]')) { e.preventDefault(); e.target.click(); } });
 
 // ---------------- PAGUE-SE PRIMEIRO (quando o salário cai, separar a meta antes de gastar)
 function pagueSe() {
