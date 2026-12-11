@@ -51,40 +51,60 @@ export function checarEspaco(fonte, calc, agora = new Date()) {
   add('a-classificar', 'Lançamentos "A classificar" acumulados',
     ac.length >= LIMITES.aClassificar || velho ? [plural(ac.length, 'lançamento', 'lançamentos') + ' para classificar (o mais antigo de ' + ddmm(ac[0].data) + ')'] : []);
 
-  // 2) parcelas: duplicadas, compras repetidas e parcelamento que some da previsão (sem compra)
-  const compras = (fonte.compras || []).map(c => Object.assign({}, c, { valor_parcela: +c.valor_parcela, ultima: somaMes(c.primeira_fatura, (+c.parcelas || 1) - 1) }));
+  // 2) parcelas: duplicadas, compras repetidas e parcelamento com parcela fora da previsão (sem compra)
+  // Calibrado com os dados do casal (espaço 12) em 11/12/2026, como o Gabriel pediu:
+  //   * a compra guarda o nome mais curto que a parcela ("ADAPTAORG" × "ADAPTAORGS"): vale um nome começar pelo outro;
+  //   * a última parcela pode ter 1 centavo a mais ou a menos: valor com tolerância de R$ 0,05;
+  //   * duas compras iguais de verdade (dois ingressos, 2 linhas por mês e 2 compras) não são duplicadas:
+  //     só é duplicada a parcela que aparece mais vezes do que o próprio parcelamento mostra.
+  const compras = (fonte.compras || []).map(c => Object.assign({}, c, { valor_parcela: +c.valor_parcela, pre: PREFIXO(c.descricao), ultima: somaMes(c.primeira_fatura, (+c.parcelas || 1) - 1) }));
+  const mesmaLoja = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)));
+  const mesmaCompra = (c, l) => c.forma === l.forma && Math.abs(c.valor_parcela - l.valor) <= 0.05 && mesmaLoja(c.pre, PREFIXO(l.descricao));
   const mesDaLinha = l => l.fatura || l.competencia;
   const grupos = {};
   L.filter(l => l.parcela_num && l.parcela_total).forEach(l => {
-    const k = l.forma + '|' + PREFIXO(l.descricao) + '|' + r2(l.valor).toFixed(2) + '|' + l.parcela_total;
+    const k = l.forma + '|' + PREFIXO(l.descricao) + '|' + Math.round(l.valor) + '|' + l.parcela_total;
     (grupos[k] = grupos[k] || []).push(l);
   });
-  const dup = [], semCompra = [];
+  const dup = [], semCompra = [], vezesDaCompra = new Map();
   const aberta = c => faturaMes(hoje, c && c.dia_fechamento, c && c.dia_vencimento);
   const cartaoDe = nome => (fonte.cartoes || []).find(c => c.nome === nome);
   Object.values(grupos).forEach(g => {
+    const ult = g.reduce((a, x) => (x.parcela_num > a.parcela_num ? x : a));
+    const iguais = compras.filter(c => mesmaCompra(c, ult) || g.some(l => l.compra_id && l.compra_id === c.id));
     const porNum = {};
     g.forEach(l => { porNum[l.parcela_num] = (porNum[l.parcela_num] || 0) + 1; });
-    Object.entries(porNum).filter(([, n]) => n > 1).forEach(([num, n]) => {
+    const contagens = Object.values(porNum);
+    // quantas compras iguais o parcelamento mostra: o mínimo de linhas por parcela (com uma parcela só, o nº de compras)
+    const vezes = contagens.length > 1 ? Math.min(...contagens) : Math.max(1, iguais.length);
+    iguais.forEach(c => vezesDaCompra.set(c.id, Math.max(vezesDaCompra.get(c.id) || 0, Math.max(...contagens))));
+    Object.entries(porNum).filter(([, n]) => n > vezes).forEach(([num, n]) => {
       const l = g.find(x => String(x.parcela_num) === num);
       dup.push(l.forma + ', fatura de ' + mmaaaa(mesDaLinha(l)) + ': parcela ' + num + '/' + l.parcela_total + ' lançada ' + n + ' vezes');
     });
-    // a parcela mais alta lançada define o resto do calendário; o que falta precisa estar numa compra
-    const ult = g.reduce((a, x) => (x.parcela_num > a.parcela_num ? x : a));
-    const faltam = Array.from({ length: ult.parcela_total - ult.parcela_num }, (_, i) => somaMes(mesDaLinha(ult), i + 1));
+    // a parcela mais alta lançada define o calendário; cada parcela seguinte precisa estar lançada ou numa compra
+    // a parcela pode vir do banco com outro nome (no casal, o "Pix parcelado" 4/4): mesmo cartão, número e valor também cobrem
     const meses = new Set(g.map(mesDaLinha));
-    const cobre = m => meses.has(m) || compras.some(c => c.forma === ult.forma && Math.abs(c.valor_parcela - ult.valor) < 0.011
-      && PREFIXO(c.descricao) === PREFIXO(ult.descricao) && m >= c.primeira_fatura && m <= c.ultima);
-    const perdidas = faltam.filter(m => m >= aberta(cartaoDe(ult.forma)) && !cobre(m));
-    if (perdidas.length) semCompra.push(ult.forma + ': parcelamento em ' + ult.parcela_total + 'x com ' + plural(perdidas.length, 'parcela futura', 'parcelas futuras')
-      + ' fora da previsão (de ' + mmaaaa(perdidas[0]) + ' a ' + mmaaaa(perdidas[perdidas.length - 1]) + ')');
+    const cobre = (m, k) => meses.has(m) || iguais.some(c => m >= c.primeira_fatura && m <= c.ultima)
+      || L.some(l => l.forma === ult.forma && l.parcela_num === k && l.parcela_total === ult.parcela_total && Math.abs(l.valor - ult.valor) <= 0.05 && mesDaLinha(l) === m);
+    const ab = aberta(cartaoDe(ult.forma)), desde = somaMes(ab, -LIMITES.faturasFechadas);
+    const faltam = Array.from({ length: ult.parcela_total - ult.parcela_num }, (_, i) => ({ k: ult.parcela_num + i + 1, m: somaMes(mesDaLinha(ult), i + 1) }))
+      .filter(p => p.m >= desde && !cobre(p.m, p.k));
+    const passadas = faltam.filter(p => p.m < ab), futuras = faltam.filter(p => p.m >= ab);
+    const nome = ult.forma + ': parcelamento em ' + ult.parcela_total + 'x';
+    if (passadas.length) semCompra.push(nome + ' sem ' + (passadas.length === 1 ? 'a parcela ' + passadas[0].k + ' na fatura de ' + mmaaaa(passadas[0].m)
+      : 'as parcelas ' + passadas[0].k + ' a ' + passadas[passadas.length - 1].k + ' nas faturas de ' + mmaaaa(passadas[0].m) + ' a ' + mmaaaa(passadas[passadas.length - 1].m)) + ' (já fechada)');
+    if (futuras.length) semCompra.push(nome + ' com ' + plural(futuras.length, 'parcela futura', 'parcelas futuras')
+      + ' fora da previsão (de ' + mmaaaa(futuras[0].m) + ' a ' + mmaaaa(futuras[futuras.length - 1].m) + ')');
   });
   const vistas = [];
   compras.forEach(c => {
-    const igual = vistas.find(v => v.forma === c.forma && Math.abs(v.valor_parcela - c.valor_parcela) < 0.011 && PREFIXO(v.descricao) === PREFIXO(c.descricao)
+    const iguais = vistas.filter(v => v.forma === c.forma && Math.abs(v.valor_parcela - c.valor_parcela) <= 0.05 && mesmaLoja(v.pre, c.pre)
       && c.primeira_fatura <= v.ultima && v.primeira_fatura <= c.ultima);
-    if (igual) dup.push(c.forma + ': compra parcelada registrada duas vezes (faturas de ' + mmaaaa(c.primeira_fatura) + ' a ' + mmaaaa(c.ultima) + ')');
-    else vistas.push(c);
+    // a compra repetida só é problema se houver mais compras iguais do que linhas por parcela lançadas
+    if (iguais.length && iguais.length + 1 > Math.max(1, vezesDaCompra.get(c.id) || 0, ...iguais.map(v => vezesDaCompra.get(v.id) || 0)))
+      dup.push(c.forma + ': compra parcelada registrada ' + (iguais.length + 1) + ' vezes (faturas de ' + mmaaaa(c.primeira_fatura) + ' a ' + mmaaaa(c.ultima) + ')');
+    vistas.push(c);
   });
   add('parcelas-duplicadas', 'Parcelas duplicadas', dup);
   add('parcelas-sem-compra', 'Parcelas sem compra', semCompra);
