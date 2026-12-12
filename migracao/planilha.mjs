@@ -4,6 +4,8 @@
 // lancamentos, previsao, categorias, pluggy_itens, investimentos, corridas }.
 // Nunca guardar dados reais no repositório: as abas lidas ficam fora dele.
 import { randomUUID } from 'crypto';
+import { createRequire } from 'module';
+const { planoParcelas } = createRequire(import.meta.url)('../calculos.js');
 
 const MESES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
 const pad = n => String(n).padStart(2, '0');
@@ -31,7 +33,9 @@ const CICLOS = ['Receita', 'Padrão de vida', 'Investimento', 'Alavancagem', 'Eu
 //   parcelamentos: B27:G (Descrição, Cartão, Parcela, Restantes, 1ª fatura que falta, Última),
 //   previsao: A4:N (linha 4 = cabeçalho com os meses),   listas: A1:N,   inicio: { mesInicial },
 //   meta,  investimentos: { saldo, min, max, cdi, pctCdi, ir, movimentos: H27:L },   corridas: A7:F,
-//   pluggy: [{ banco, item_id, forma }], pluggyDesde, ultimaSync,   pessoas: ['Ele', 'Ela'] }
+//   pluggy: [{ banco, item_id, forma }], pluggyDesde, ultimaSync,   pessoas: ['Ele', 'Ela'],
+//   fixas: [{ nome, cat, dia, previsto }] (as contas fixas não ficam em aba: estão no código do Apps Script;
+//           ler de j.dados.fixas do mês atual, que a planilha devolve ao app) }
 export function planilhaParaTabelas(abas) {
   const avisos = [];
   // ---- lançamentos (copia a competência e o "Ciclo usado" calculados pela planilha)
@@ -60,6 +64,13 @@ export function planilhaParaTabelas(abas) {
     // a planilha só guarda o que falta: vira uma compra com as parcelas restantes a partir da 1ª que falta
     compras.push({ id: randomUUID(), descricao: txt(r[0]), forma: txt(r[1]), valor_parcela: v, parcelas: n, primeira_fatura: primeira, categoria: null, ciclo: null });
   });
+  // cada parcela lançada fica ligada à sua compra (a mesma regra do app, calculos.js planoParcelas): a compra que a
+  // planilha guardava com só a última parcela volta a começar na parcela lançada; parcela sem compra cria a compra.
+  const plano = planoParcelas(lancamentos, compras, { cartoes, novoId: randomUUID });
+  plano.atualizar.forEach(a => Object.assign(compras.find(c => c.id === a.id), a));
+  compras.push(...plano.novas);
+  const ligar = new Map(plano.ligar.map(x => [x.id, x.compra_id]));
+  lancamentos.forEach(l => { if (ligar.has(l.id)) l.compra_id = ligar.get(l.id); });
 
   // ---- previsão: coluna "Base mensal" + só os meses digitados por cima (diferentes da base)
   const prevAba = abas.previsao || [], cab = (prevAba[0] || []).map(mes), previsao = [];
@@ -96,5 +107,8 @@ export function planilhaParaTabelas(abas) {
     investido_inicial: inv.saldo, aporte_min: inv.min, aporte_max: inv.max, cdi: inv.cdi, pct_cdi: inv.pctCdi, ir: inv.ir };
   const pluggy_itens = (abas.pluggy || []).map(p => ({ banco: p.banco, item_id: p.item_id, forma: p.forma, controlar_desde: abas.pluggyDesde || null, ultima_sync: abas.ultimaSync || null, status: null }));
 
-  return { config, cartoes, compras, lancamentos, previsao, categorias, investimentos, corridas, pluggy_itens, contas_fixas: [], receitas_fixas: [], regras: [], avisos };
+  const contas_fixas = (abas.fixas || []).filter(x => x && txt(x.nome)).map((x, i) => ({ nome: txt(x.nome).slice(0, 80), categoria: txt(x.cat) || null,
+    dia: Math.min(Math.max(+x.dia || 0, 0), 31), valor: Math.max(+(x.valor != null ? x.valor : x.previsto) || 0, 0), ativa: true, ordem: i }));
+
+  return { config, cartoes, compras, lancamentos, previsao, categorias, investimentos, corridas, pluggy_itens, contas_fixas, receitas_fixas: [], regras: [], avisos };
 }

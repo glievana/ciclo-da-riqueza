@@ -195,6 +195,58 @@ let D0 = await ler();
   ok(!semNome.ok, 'configurar sem nome é recusado');
 }
 
+// ---- compras das parcelas (fatura importada, parcelado do app, conserto dos dados copiados)
+{
+  const compras = async () => (await db.query(`select id, espaco_id, descricao, forma, valor_parcela::float v, parcelas, primeira_fatura from compras order by criado_em, descricao`)).rows;
+  const sofa = { tipo: 'Despesa', valor: 250, desc: 'LOJA SOFA 2/4', cat: 'Casa/Utilidades', ciclo: 'Eu mereço', resp: 'Casal', forma: 'Cartão Nubank', data: '2026-11-20', parcela: '2/4', fatura: '2027-01' };
+  await grava({ acao: 'lancarLote', itens: [sofa] });
+  let cs = (await compras()).filter(c => /SOFA/.test(c.descricao));
+  const [l] = await porDesc('LOJA SOFA 2/4');
+  ok(cs.length === 1 && cs[0].espaco_id === 1 && cs[0].primeira_fatura === '2027-01' && cs[0].parcelas === 3 && perto(cs[0].v, 250) && l.compra_id === cs[0].id,
+    'fatura importada com "2/4": cria a compra (jan/27 a mar/27, 3 parcelas) e liga a parcela a ela', JSON.stringify(cs) + ' ' + (l && l.compra_id));
+  let D = await ler(), p = D.parcelas.find(x => /SOFA/.test(x.desc));
+  ok(p && p.restantes === 2 && p.primeira === '2027-02' && p.ultima === '2027-03', 'as parcelas futuras (fev e mar/27) saem da compra; a de jan/27 já está lançada e não conta duas vezes', JSON.stringify(p));
+  const nuJan = D.cartoes.meses.find(m => m.mes === '2027-01').porCartao.find(c => c.nome === 'Cartão Nubank');
+  ok(perto(nuJan.fatura, nuJan.lanc + nuJan.prev) && nuJan.lanc >= 250 && D.parcelas.filter(x => /SOFA/.test(x.desc)).every(x => x.primeira > '2027-01'), 'fatura de jan/27 = lançado + parcelas que faltam: a parcela do sofá está no lançado e não soma de novo como prevista', JSON.stringify(nuJan));
+
+  await grava({ acao: 'lancarLote', itens: [Object.assign({}, sofa, { desc: 'LOJA SOFA PARC 3/4', parcela: '3/4', fatura: '2027-02', data: '2026-11-20' })] });
+  cs = (await compras()).filter(c => /SOFA/.test(c.descricao));
+  ok(cs.length === 1 && (await porDesc('LOJA SOFA PARC 3/4'))[0].compra_id === cs[0].id, 'a fatura seguinte (3/4) acha a mesma compra: não cria outra', JSON.stringify(cs));
+  D = await ler(); p = D.parcelas.find(x => /SOFA/.test(x.desc));
+  ok(p && p.restantes === 1 && p.primeira === '2027-03', 'sobra só a parcela de mar/27', JSON.stringify(p));
+
+  const show = { tipo: 'Despesa', valor: 65, desc: 'TICKETS SHOW 1/2', cat: 'Lazer', ciclo: 'Eu mereço', resp: 'Casal', forma: 'Cartão Nubank', data: '2026-12-01', parcela: '1/2', fatura: '2027-01' };
+  await grava({ acao: 'lancarLote', itens: [show, Object.assign({}, show)] });
+  const ls = await porDesc('TICKETS SHOW 1/2');
+  ok((await compras()).filter(c => /TICKETS/.test(c.descricao)).length === 2 && ls.length === 2 && ls[0].compra_id !== ls[1].compra_id, 'duas compras iguais na mesma fatura viram duas compras (uma parcela por mês em cada)');
+
+  const antes = (await compras()).length;
+  await Promise.all([1, 2, 3].map(k => grava({ acao: 'lancar', l: { tipo: 'Despesa', valor: 100, desc: 'TV parcelada', cat: 'Eletrônicos', ciclo: 'Eu mereço', resp: 'Ele', forma: 'Cartão Inter', data: `2026-${String(11 + k).padStart(2, '0')}-10`.replace('2026-13', '2027-01').replace('2026-14', '2027-02'), parcela: k + '/3' } })));
+  ok((await compras()).length === antes && (await porDesc('TV parcelada')).length === 3, 'parcelado lançado no app (uma parcela por pedido, ao mesmo tempo) não cria compra: as próprias linhas são a previsão');
+
+  // conserto dos dados copiados da planilha: a planilha guardava só a última parcela da compra
+  const nova = async (desc, forma, v, n, prim) => (await db.query(`insert into compras(espaco_id, descricao, forma, valor_parcela, parcelas, primeira_fatura) values (1, $1, $2, $3, $4, $5) returning id`, [desc, forma, v, n, prim])).rows[0].id;
+  const kal = await nova('PAPELARIA*CENTRO 3/3', 'Cartão Nubank', 88.19, 1, '2027-02');
+  const gri = await nova('ACADEMIA', 'Cartão Inter', 120.5, 8, '2027-01');
+  await ins(1, 'lancamentos', [
+    { data: '2026-12-04', descricao: 'Papelaria*Centro 1/3', categoria: 'Educação', tipo: 'Despesa', forma: 'Cartão Nubank', valor: 88.2, parcela_num: 1, parcela_total: 3, fatura: '2026-12', competencia: '2026-12', ciclo: 'Padrão de vida', origem: 'banco' },
+    { data: '2026-08-14', descricao: 'ACADEMIA FORMA CENTRO SP', categoria: 'Lazer', tipo: 'Despesa', forma: 'Cartão Inter', valor: 120.5, parcela_num: 5, parcela_total: 12, fatura: '2027-01', competencia: '2027-01', ciclo: 'Eu mereço', origem: 'banco' },
+    { data: '2026-12-08', descricao: 'STREAMING*PLANO', categoria: 'Assinaturas', tipo: 'Despesa', forma: 'Cartão Inter', valor: 39.9, fatura: '2027-01', competencia: '2027-01', ciclo: 'Padrão de vida', origem: 'banco' } ], CL);
+  const D1 = await ler(), interJan = D1.cartoes.meses.find(m => m.mes === '2027-01').porCartao.find(c => c.nome === 'Cartão Inter'), pk1 = D1.parcelas.find(x => /PAPELARIA/i.test(x.desc));
+  ok(pk1 && pk1.restantes === 2 && pk1.primeira === '2027-01', 'mesmo antes do conserto, a leitura já liga a parcela à compra (papelaria: faltam jan e fev/27)', JSON.stringify(pk1));
+  const r = await grava({ acao: 'religarParcelas' });
+  const k = (await compras()).find(c => c.id === kal), g = (await compras()).find(c => c.id === gri);
+  const lk = (await porDesc('Papelaria*Centro 1/3'))[0], lg = (await porDesc('ACADEMIA FORMA CENTRO SP'))[0];
+  ok(r.ok && k.primeira_fatura === '2026-12' && k.parcelas === 3 && lk.compra_id === kal, 'conserto: a compra copiada com só a última parcela volta a começar na parcela lançada (dez/26, 3 parcelas)', JSON.stringify([r, k]));
+  ok(g.primeira_fatura === '2027-01' && g.parcelas === 8 && lg.compra_id === gri, 'conserto: a parcela 5/12 que veio do banco liga à compra copiada (descrição do banco diferente da planilha)', JSON.stringify([g, lg.compra_id]));
+  const D2 = await ler(), pk = D2.parcelas.find(x => /PAPELARIA/i.test(x.desc)), interJan2 = D2.cartoes.meses.find(m => m.mes === '2027-01').porCartao.find(c => c.nome === 'Cartão Inter');
+  ok(pk && pk.restantes === 2 && pk.primeira === '2027-01', 'papelaria: as parcelas de jan e fev/27 voltam para a previsão (antes só fev)', JSON.stringify(pk));
+  ok(perto(interJan2.fatura, interJan.fatura) && perto(interJan2.fatura, interJan2.lanc + interJan2.prev) && interJan2.lanc >= 39.9 + 120.5, 'fatura de jan/27 do Inter igual antes e depois do conserto: a compra à vista soma e a parcela da academia não conta duas vezes', JSON.stringify([interJan, interJan2]));
+  const r2 = await grava({ acao: 'religarParcelas' });
+  ok(r2.ok && r2.compras === 0 && r2.ajustadas === 0 && r2.ligadas === 0, 'conserto rodado de novo não muda nada', JSON.stringify(r2));
+  ok((await db.query(`select count(*)::int n from compras where espaco_id = 2`)).rows[0].n === 0, 'nenhuma compra criada no outro espaço');
+}
+
 // ---- isolamento entre espaços
 {
   const alheio = (await todas()).find(l => l.espaco_id === 2);

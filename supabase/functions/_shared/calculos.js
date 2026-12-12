@@ -62,6 +62,71 @@
     return Array.from({ length: num(compra.parcelas) }, (_, i) => somaMes(compra.primeira_fatura, i)).filter(m => !lancadas.has(m));
   }
 
+  // ---------------------------------------------------------------- contas fixas pagas
+  // A conta fixa (condomínio, luz…) é prevista todo mês e some da previsão quando a conta real é lançada:
+  // o lançamento ligado a ela (conta_fixa_id) ou, como no Apps Script do casal, o que tem todas as palavras do
+  // nome dela na descrição ("Conta de luz" ↔ "Conta de luz (Cia Luz)", "Consórcio do carro" ↔ "Consórcio Alfa (carro)").
+  // Cada lançamento paga uma conta só, para a mesma despesa não contar duas vezes.
+  const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const VAZIAS = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E', 'EM', 'NO', 'NA', 'PARA', 'COM']);
+  const palavras = s => semAcento(s).split(/[^A-Z0-9]+/).filter(w => w.length >= 2 && !VAZIAS.has(w));
+  function ehDaFixa(l, f) {
+    if (l.conta_fixa_id != null) return String(l.conta_fixa_id) === String(f.id);
+    if (l.tipo !== 'Despesa') return false;
+    const ws = palavras(f.nome); if (!ws.length) return false;
+    const d = new Set(palavras(l.descricao));
+    return ws.every(w => d.has(w));
+  }
+  // lancs: lançamentos de um mês; fixas: contas fixas na ordem. Devolve as linhas de cada conta (mesma ordem).
+  function pagasPorFixa(lancs, fixas) {
+    const out = fixas.map(() => []), usado = new Set();
+    const ligar = (l, f, i) => { if (!usado.has(l) && ehDaFixa(l, f)) { usado.add(l); out[i].push(l); } };
+    lancs.filter(l => l.conta_fixa_id != null).forEach(l => fixas.forEach((f, i) => ligar(l, f, i)));   // o vínculo vale antes do nome
+    lancs.filter(l => l.conta_fixa_id == null).forEach(l => { const i = fixas.findIndex(f => ehDaFixa(l, f)); if (i >= 0) ligar(l, fixas[i], i); });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- compras das parcelas lançadas
+  // Parcela que entra pela fatura importada, pelo banco ou pela cópia da planilha ("Loja 3/10") precisa
+  // estar ligada a uma compra: as parcelas futuras saem da compra e a do mês não conta duas vezes.
+  // Liga cada parcela sem compra à compra igual (mesmo cartão, mesma parcela, mesma última fatura e
+  // descrição parecida); se a compra começava depois, ela passa a começar no mês da parcela (a planilha
+  // guardava só o que faltava, às vezes só a última parcela). Sem compra igual, cria uma a partir da parcela.
+  // Uma compra recebe no máximo uma parcela por mês (duas compras iguais no mesmo cartão continuam duas).
+  // opcoes: { cartoes, criar (padrão true), novoId }. Não grava nada: devolve o que mudar.
+  const chaveCompra = s => String(s || '').replace(/\(\s*\d{1,2}\s*\/\s*\d{1,2}\s*\)|(?:parcela\s*)?\b\d{1,2}\s*\/\s*\d{1,2}\b/gi, ' ').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  const descParecida = (a, b) => { const x = chaveCompra(a), y = chaveCompra(b); return !!x && !!y && (x.startsWith(y) || y.startsWith(x) || (x.length >= 6 && x.slice(0, 6) === y.slice(0, 6))); };
+  const mesesEntre = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+  function planoParcelas(lancamentos, compras, opcoes) {
+    opcoes = opcoes || {};
+    const cartoes = opcoes.cartoes || [], criar = opcoes.criar !== false;
+    const novoId = opcoes.novoId || (() => globalThis.crypto.randomUUID());
+    const nomes = new Set(cartoes.map(c => c.nome)), ehCartao = f => nomes.has(f) || /^Cartão/i.test(String(f || ''));
+    const comp = l => l.competencia || competencia(l, cartoes);
+    const cs = (compras || []).map(c => Object.assign({}, c, { valor_parcela: num(c.valor_parcela), parcelas: num(c.parcelas) }));
+    const fim = c => somaMes(c.primeira_fatura, c.parcelas - 1);
+    const ocupado = new Set((lancamentos || []).filter(l => l.compra_id != null).map(l => l.compra_id + '|' + comp(l)));
+    const novas = [], mudou = new Map(), ligar = [];
+    (lancamentos || []).filter(l => l.compra_id == null && l.tipo === 'Despesa' && l.parcela_num >= 1 && l.parcela_total >= 2 && l.parcela_num <= l.parcela_total && ehCartao(l.forma))
+      .map(l => ({ l, m: comp(l) })).sort((a, b) => (a.m < b.m ? -1 : a.m > b.m ? 1 : a.l.parcela_num - b.l.parcela_num))
+      .forEach(({ l, m }) => {
+        const ultima = somaMes(m, l.parcela_total - l.parcela_num), v = num(l.valor);
+        let c = cs.find(x => x.forma === l.forma && Math.abs(x.valor_parcela - v) <= 0.05 && fim(x) === ultima && descParecida(x.descricao, l.descricao) && !ocupado.has(x.id + '|' + m));
+        if (c && m < c.primeira_fatura) {
+          c.primeira_fatura = m; c.parcelas = Math.min(mesesEntre(m, ultima) + 1, 48);
+          if (!novas.includes(c)) mudou.set(c.id, { id: c.id, primeira_fatura: c.primeira_fatura, parcelas: c.parcelas });
+        }
+        if (!c && criar) {
+          c = { id: novoId(), descricao: String(l.descricao || '').replace(/\s*\(?\b\d{1,2}\s*\/\s*\d{1,2}\b\)?\s*$/, '').trim().slice(0, 200) || l.categoria, forma: l.forma, valor_parcela: v,
+            parcelas: Math.min(l.parcela_total - l.parcela_num + 1, 48), primeira_fatura: m, categoria: l.categoria || null, ciclo: l.ciclo || null };
+          cs.push(c); novas.push(c);
+        }
+        if (!c) return;
+        ocupado.add(c.id + '|' + m); ligar.push({ id: l.id, compra_id: c.id });
+      });
+    return { novas, atualizar: [...mudou.values()], ligar };
+  }
+
   // ---------------------------------------------------------------- o painel inteiro
   // fonte: linhas das tabelas (config, cartoes, compras, lancamentos, previsao, investimentos,
   // corridas, categorias, contas_fixas, receitas_fixas, regras, pluggy_itens).
@@ -110,22 +175,28 @@
     const invs = fonte.investimentos || [];
     const aporteAba = m => soma(invs.filter(i => mesDe(i.data) === m), i => (i.tipo === 'Aporte' ? num(i.valor) : i.tipo === 'Resgate' ? -num(i.valor) : 0));
 
-    // ---- aba Cartões, "Fatura mês a mês": fatura = o maior entre o lançado e as parcelas previstas
-    // (regra da planilha do casal, 10/12: uma fatura só em parte lançada, por exemplo pela Pluggy antes
-    // de fechar, não esconde as parcelas já assumidas). A planilha modelo usava "lançado, se houver".
-    // Ciclo!39 "parcelas previstas" = só o que falta além do lançado: max(previsto − lançado, 0).
-    const compras = (fonte.compras || []).map(c => Object.assign({}, c, { valor_parcela: num(c.valor_parcela), abertas: parcelasAbertas(c, L) }));
+    // ---- aba Cartões, "Fatura mês a mês" = lançado + parcelas das compras que ainda não têm lançamento no mês.
+    // A parcela lançada sem ligação com a compra (fatura importada antes de 11/12, cópia da planilha, banco) é ligada
+    // aqui, só para a conta, com a mesma regra da gravação (planoParcelas, sem criar compra): assim ela não conta
+    // duas vezes e a compra copiada com só a última parcela volta a começar na parcela lançada.
+    // Confere com a regra da planilha do casal (Cartões!E11, lida em 11/12/2026: lançado − parcelas lançadas +
+    // o maior entre parcelas lançadas e previstas), sem o erro dela quando o parcelado não tem compra.
+    // A planilha modelo usava "lançado, se houver". Ciclo!39 "parcelas previstas" = fatura − lançado.
+    const virt = planoParcelas(L.filter(l => l.id != null), fonte.compras || [], { cartoes, criar: false });
+    const ligV = new Map(virt.ligar.map(x => [x.id, x.compra_id])), ajV = new Map(virt.atualizar.map(a => [a.id, a]));
+    L.forEach(l => { if (l.id != null && ligV.has(l.id)) l.compra_id = ligV.get(l.id); });
+    const compras = (fonte.compras || []).map(c => { const x = Object.assign({}, c, ajV.get(c.id) || {}, { valor_parcela: num(c.valor_parcela) }); x.abertas = parcelasAbertas(x, L); return x; });
     const prevCartao = (nome, m) => soma(compras.filter(c => c.forma === nome && c.abertas.includes(m)), c => c.valor_parcela);
     const faturaMes = m => cartoes.map(c => {
       const lanc = r2(soma(doMes(m).filter(l => l.forma === c.nome), desp)), pv = r2(prevCartao(c.nome, m));
-      return { nome: c.nome, lanc, prev: pv, fatura: Math.max(lanc, pv) };
+      return { nome: c.nome, lanc, prev: pv, fatura: r2(lanc + pv) };
     });
     const cartoesMeses = meses.map(m => {
       const f = faturaMes(m), a = f[0] || { lanc: 0, prev: 0, fatura: 0 }, b = f[1] || { lanc: 0, prev: 0, fatura: 0 };
       return { mes: m, interLanc: a.lanc, interPrev: a.prev, inter: a.fatura, nuLanc: b.lanc, nuPrev: b.prev, nubank: b.fatura, total: r2(soma(f, x => x.fatura)), porCartao: f };
     });
     const totalCartoes = m => (cartoesMeses.find(c => c.mes === m) || { total: 0 }).total;
-    const parcPrevistas = m => soma(faturaMes(m), f => Math.max(f.prev - f.lanc, 0));
+    const parcPrevistas = m => soma(faturaMes(m), f => f.prev);
 
     // ---- aba Painel (um mês por vez na planilha; aqui, os 12)
     const mesesPainel = meses.map(m => {
@@ -192,13 +263,16 @@
       if (Object.keys(g).length) gastos[m] = g;
     });
 
-    // ---- contas fixas do mês: pagas quando há lançamento ligado a elas (conta_fixa_id) no mês
+    // ---- contas fixas do mês (ver pagasPorFixa): "pago" = o que já foi pago (Realizado); "linhas" = todos os
+    // lançamentos da conta no mês, inclusive o boleto agendado (A realizar). Com linha, a tela não soma mais
+    // o previsto da conta no comprometido do mês, porque o lançamento já está lá.
     const fixasCad = (fonte.contas_fixas || []).filter(f => f.ativa !== false).slice().sort((a, b) => num(a.ordem) - num(b.ordem));
     const fixas = {};
     meses.forEach(m => {
-      fixas[m] = fixasCad.map(f => {
-        const ls = doMes(m).filter(l => l.conta_fixa_id != null && String(l.conta_fixa_id) === String(f.id) && l.status === 'Realizado');
-        return { nome: f.nome, cat: f.categoria, dia: f.dia, previsto: num(f.valor), pago: r2(soma(ls, desp)), dataPgto: ls.length ? ls[ls.length - 1].data : '', linhas: ls.map(l => l.id) };
+      const porFixa = pagasPorFixa(doMes(m).slice().sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0)), fixasCad);
+      fixas[m] = fixasCad.map((f, i) => {
+        const ls = porFixa[i], pagas = ls.filter(l => l.status === 'Realizado');
+        return { nome: f.nome, cat: f.categoria, dia: f.dia, previsto: num(f.valor), pago: r2(soma(pagas, desp)), dataPgto: pagas.length ? pagas[pagas.length - 1].data : '', linhas: ls.map(l => l.id) };
       });
     });
 
@@ -361,14 +435,42 @@
       return { ok: true, res };
     };
 
+    // todas as linhas de uma tabela do espaço (em páginas de 1000, o limite da API)
+    const todas = async t => { const out = []; for (let de = 0; ; de += 1000) { const d = await q(sb.from(t).select('*').range(de, de + 999)); out.push(...d); if (d.length < 1000) return out; } };
+    // liga as parcelas (novas ou já gravadas) às compras e grava as compras novas ou ajustadas (ver planoParcelas).
+    // criar = false só liga e ajusta, sem criar compra: é o caso do parcelado lançado no app, que manda uma
+    // parcela por pedido, todas ao mesmo tempo (criar ali faria uma compra por parcela).
+    // novas = linhas que ainda vão ser gravadas (null no conserto: aí só as já gravadas entram).
+    const comCompras = async (novas, criar) => {
+      const temParc = l => l.compra_id == null && l.tipo === 'Despesa' && l.parcela_num != null;
+      if (novas && !novas.some(temParc)) return { novas: [], atualizar: [], ligar: [] };
+      const e = await meuEspaco(), gravadas = (await todas('lancamentos')).filter(l => l.compra_id != null || l.parcela_num != null);
+      novas = novas || [];
+      novas.forEach(l => { if (!l.id) l.id = globalThis.crypto.randomUUID(); });
+      const plano = planoParcelas([...gravadas, ...novas], await todas('compras'), { cartoes: await meusCartoes(), criar });
+      if (plano.novas.length) await q(sb.from('compras').insert(plano.novas.map(c => ({ id: c.id, espaco_id: e, descricao: c.descricao, forma: c.forma, valor_parcela: c.valor_parcela,
+        parcelas: c.parcelas, primeira_fatura: c.primeira_fatura, categoria: c.categoria, ciclo: c.ciclo }))));
+      for (const c of plano.atualizar) await q(sb.from('compras').update({ primeira_fatura: c.primeira_fatura, parcelas: c.parcelas }).eq('id', c.id));
+      const porId = new Map(novas.map(l => [l.id, l]));
+      for (const x of plano.ligar) {
+        if (porId.has(x.id)) porId.get(x.id).compra_id = x.compra_id;                                     // ainda vai ser gravada
+        else await q(sb.from('lancamentos').update({ compra_id: x.compra_id }).eq('id', x.id));           // já estava gravada
+      }
+      return plano;
+    };
+
     try {
       switch (corpo && corpo.acao) {
-        case 'lancar': await q(sb.from('lancamentos').insert(await linhaDe(corpo.l || {}))); return { ok: true };
-        case 'lancarLote': {
+        case 'lancar': { const l = await linhaDe(corpo.l || {}); await comCompras([l], false); await q(sb.from('lancamentos').insert(l)); return { ok: true }; }
+        case 'lancarLote': {   // fatura importada: a parcela "3/10" cria (ou acha) a compra, e as parcelas futuras saem dela
           const res = [], boas = [];
           for (const l of corpo.itens || []) { try { boas.push(await linhaDe(l, 'importacao')); res.push({ ok: true }); } catch (e) { res.push({ ok: false, erro: e.message }); } }
-          if (boas.length) await q(sb.from('lancamentos').insert(boas));
+          if (boas.length) { await comCompras(boas, true); await q(sb.from('lancamentos').insert(boas)); }
           return { ok: true, res };
+        }
+        case 'religarParcelas': {   // conserto único dos dados já copiados: liga as parcelas gravadas sem compra
+          const p = await comCompras(null, true);
+          return { ok: true, compras: p.novas.length, ajustadas: p.atualizar.length, ligadas: p.ligar.length };
         }
         case 'editar': await editar(corpo.e || {}); return { ok: true };
         case 'editarLote': return await lote(corpo.itens, editar);
@@ -457,7 +559,7 @@
     }
   }
 
-  const api = { montarDados, lerSupabase, gravarSupabase, competencia, status, cicloUsado, parcelasAbertas, somaMes, CICLO_PADRAO };
+  const api = { montarDados, lerSupabase, gravarSupabase, competencia, status, cicloUsado, parcelasAbertas, planoParcelas, pagasPorFixa, somaMes, CICLO_PADRAO };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.CicloCalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
