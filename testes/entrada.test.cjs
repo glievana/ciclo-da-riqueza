@@ -10,7 +10,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const raiz = path.resolve(__dirname, '..');
 const umd = require.resolve('@supabase/supabase-js/dist/umd/supabase.js');
 const calc = require(path.join(raiz, 'calculos.js'));
-const PORTA = 8779, HOJE = '2026-12-09T10:00';
+const PORTA = 8782, HOJE = '2026-12-09T10:00';
 const API_FIC = 'https://script.google.com/macros/s/planilha-ficticia/exec';
 const srv = http.createServer((q, r) => {
   const f = path.join(raiz, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
@@ -28,20 +28,23 @@ const USER = '00000000-0000-0000-0000-00000000000a';
   const b = await chromium.launch();
 
   // migrado: o espaço tem configuração no Supabase; planilha: 'apagada' (Apps Script excluído) ou 'ok'
-  async function abrir({ migrado, planilha, url = '' }) {
+  // celular: 'antigo' (login pela chave da planilha), 'conta' (já entrou com a conta antes), 'saiu' (alguém saiu e ficou a fonte dele)
+  async function abrir({ migrado, planilha, url = '', celular = 'antigo', sair = false }) {
     const ctx = await b.newContext({ ...devices['iPhone 14 Pro'] }); const p = await ctx.newPage();
     await p.clock.setFixedTime(new Date(HOJE));
     const exp = Math.floor(new Date(HOJE).getTime() / 1000) + 3600;
-    await ctx.addInitScript(([user, api, expira]) => {
+    await ctx.addInitScript(([user, api, expira, cel]) => {
       if (sessionStorage.getItem('pronto')) return; sessionStorage.setItem('pronto', '1');   // só na 1ª abertura: o app recarrega depois do login
       const ses = { access_token: 'tok', token_type: 'bearer', expires_in: 3600, expires_at: expira, refresh_token: 'ref',
         user: { id: user, email: 'g@x', aud: 'authenticated', role: 'authenticated', user_metadata: { nome: 'Ana' } } };
       localStorage.setItem('sb-snmdluuxneqgvvwocwkg-auth-token', JSON.stringify(ses));
       localStorage.setItem('cr_aceite_ok', user + '|1.0');
       // o celular como estava: login antigo pela chave da planilha, sem escolher a fonte
+      if (cel === 'saiu') { localStorage.setItem('cr_fonte', 'supabase'); return; }
       localStorage.setItem('cr_chave', 'chave-ficticia'); localStorage.setItem('cr_api', api);
       localStorage.setItem('cr_nome', 'Ana'); localStorage.setItem('cr_resp', 'Ela');
-    }, [USER, API_FIC, exp]);
+      if (cel === 'conta') localStorage.setItem('cr_conta_user', user);
+    }, [USER, API_FIC, exp, celular]);
     const pedidos = { planilhaGet: 0, meuEspaco: 0, tabelas: new Set() };
     await p.route('**/*', r => {
       const q = r.request(), u = q.url();
@@ -65,8 +68,13 @@ const USER = '00000000-0000-0000-0000-00000000000a';
     await p.goto(`http://127.0.0.1:${PORTA}/${url}`); await p.waitForTimeout(4000);
     const tela = (await p.textContent('#raiz').catch(() => '')).replace(/\s+/g, ' ');
     const fonte = await p.evaluate(() => localStorage.getItem('cr_fonte'));
+    let depoisDeSair = null;
+    if (sair) {
+      await p.evaluate(() => { localStorage.setItem('cr_erros_fila', '[]'); sairConta(); }).catch(() => {}); await p.waitForTimeout(1500);
+      depoisDeSair = await p.evaluate(() => ['cr_fonte', 'cr_convite', 'cr_erros_fila', 'cr_conta_user', 'cr_chave'].filter(k => localStorage.getItem(k) != null)).catch(e => [e.message]);
+    }
     await ctx.close();
-    return { tela, fonte, pedidos, erros };
+    return { tela, fonte, pedidos, erros, depoisDeSair };
   }
 
   console.log('entrada');
@@ -81,6 +89,12 @@ const USER = '00000000-0000-0000-0000-00000000000a';
 
   const x = await abrir({ migrado: false, planilha: 'apagada' });
   ok(/Tentar de novo/.test(x.tela) && x.pedidos.meuEspaco <= 2, 'nada responde: mostra "Tentar de novo" em vez de voltar para o login sem fim', `${x.pedidos.meuEspaco} entradas, tela: ${x.tela.slice(0, 120)}`);
+
+  const c = await abrir({ migrado: true, planilha: 'ok', celular: 'conta', sair: true });
+  ok(c.fonte === 'supabase' && c.pedidos.planilhaGet === 0 && /10\.800/.test(c.tela), 'celular que já tinha entrado com a conta: espaço copiado depois passa a ler do Supabase ao abrir, mesmo com a planilha ainda no ar', `fonte ${c.fonte}, planilha ${c.pedidos.planilhaGet}`);
+  ok(c.depoisDeSair && !c.depoisDeSair.length, 'Sair apaga a fonte, o convite guardado e a fila de erros de quem saiu', JSON.stringify(c.depoisDeSair));
+  const s = await abrir({ migrado: false, planilha: 'ok', celular: 'saiu' });
+  ok(s.fonte !== 'supabase' && s.pedidos.planilhaGet > 0 && /10\.800/.test(s.tela), 'outra pessoa entra no mesmo celular com o espaço ainda na planilha: não herda o Supabase de quem saiu', `fonte ${s.fonte}, tela ${s.tela.slice(0, 80)}`);
 
   const pl = await abrir({ migrado: true, planilha: 'ok', url: '?fonte=planilha' });
   ok(pl.fonte === 'planilha' && pl.pedidos.planilhaGet > 0, '?fonte=planilha no endereço continua valendo (volta para a planilha, se um dia precisar)', `fonte ${pl.fonte}`);

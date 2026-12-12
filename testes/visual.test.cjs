@@ -6,7 +6,7 @@
 const pw = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 
-const raiz = path.resolve(__dirname, '..'), PORTA = 8779;
+const raiz = path.resolve(__dirname, '..'), PORTA = 8783;
 const srv = http.createServer((q, r) => {
   const f = path.join(raiz, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!f.startsWith(raiz)) { r.writeHead(403); r.end(); return; }
