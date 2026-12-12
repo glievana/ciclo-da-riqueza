@@ -112,6 +112,27 @@ export function planejar(dados, pluggy, hoje) {
   // ======================================================== 1) cartões
   const grupos = {}, novasParcelas = [];
   const formasCartao = new Set();
+  // Parcela de referência de cada compra parcelada: a fatura de uma parcela já conhecida (lançada antes, ou
+  // confirmada numa fatura do banco). As outras parcelas da mesma compra vêm em sequência a partir dela.
+  // Caso real de 12/12/2026 (Inter, compra em 6x de 09/12): a 1/6 estava em jan/27, mas as parcelas futuras
+  // chegaram com uma data que levava a 2/6 para mar/27, e a previsão pulava fevereiro.
+  const chaveParc = (forma, desc, valor, compra, n) => forma + '|' + PREFIXO(desc) + '|' + (+valor).toFixed(2) + '|' + compra + '|' + n;
+  const ancora = new Map();
+  L.forEach(l => { if (l.parcela_num && l.parcela_total > 1 && l.competencia && ehCartao(l.forma)) ancora.set(chaveParc(l.forma, l.descricao, l.valor, l.data, l.parcela_total), { k: +l.parcela_num, mes: l.competencia }); });
+  for (const it of itens) {   // parcelas já em uma fatura do banco valem mais que as lançadas antes
+    const p = pluggy[it.item_id];
+    if (!p || p.erro || !ehCartao(it.forma)) continue;
+    for (const { conta, bills, transacoes } of p.contas) {
+      if (conta.type !== 'CREDIT') continue;
+      const venc = Object.fromEntries((bills || []).map(b => [b.id, b.dueDate]));
+      for (const t of transacoes || []) {
+        const m = t.creditCardMetadata || {}, k = Number(m.installmentNumber) || 0, n = Number(m.totalInstallments) || 0;
+        if (!(n > 1 && k && t.status === 'POSTED' && m.billId && venc[m.billId])) continue;
+        const desc = String(t.description || t.descriptionRaw || '').replace(/\s{2,}/g, ' ').trim();
+        ancora.set(chaveParc(it.forma, desc, Math.abs(Number(t.amount)), m.purchaseDate ? dataLocal(m.purchaseDate) : dataLocal(t.date), n), { k, mes: mesDe(dataLocal(venc[m.billId])) });
+      }
+    }
+  }
   for (const it of itens) {
     const p = pluggy[it.item_id];
     if (!p || p.erro || !ehCartao(it.forma)) continue;
@@ -134,13 +155,15 @@ export function planejar(dados, pluggy, hoje) {
         else {
           // parcelas do Inter vêm com a data da compra: a parcela k vai para (fatura da compra + k − 1)
           mes = n > 1 && k > 1 && pd && d === pd ? somaMes(faturaMes(pd, fv.fech, fv.venc), k - 1) : faturaMes(d, fv.fech, fv.venc);
+          const a = n > 1 && k ? ancora.get(chaveParc(forma, desc, Math.abs(valor), pd || d, n)) : null;
+          if (a) mes = somaMes(a.mes, k - a.k);   // em sequência com a parcela já conhecida da mesma compra
           // fatura fechada mas ainda não vencida continua valendo; só a já vencida passa para a aberta
           if (mes < aberta && mes + '-' + pad(Math.min(fv.venc || 28, 28)) < hoje) mes = aberta;
         }
         const ja = porPluggy.get(String(t.id));
         if (ja) mes = ja.competencia;   // já lançada: fica na fatura em que está
         const x = { id: t.id, data: pd || d, desc, cat: categorizar(desc.toUpperCase(), t.category, regrasEsp), tipo: valor < 0 ? 'Estorno' : 'Despesa',
-          forma, resp: 'Casal', valor: Math.abs(valor), parcela: n > 1 ? k + '/' + n : '', mes, confirmada };
+          forma, resp: 'Casal', valor: Math.abs(valor), parcela: n > 1 && k >= 1 ? k + '/' + n : '', mes, confirmada };
         if (mes > aberta) {   // parcela de fatura futura → previsão (compras), não lançamento
           if (n > 1 && pd && mesDe(pd) >= mesMin) novasParcelas.push(x);
           continue;
@@ -166,7 +189,9 @@ export function planejar(dados, pluggy, hoje) {
     let acao;
     if (manuais.length) {
       const reais = manuais.filter(l => !PROVISORIO_RE.test(l.descricao));
-      const livres = g.itens.slice(), cicloDoManual = new Map();
+      const idsBanco = new Set(g.itens.map(x => String(x.id)));
+      const ficam = new Set(comId.filter(l => idsBanco.has(String(l.pluggy_id))).map(l => String(l.pluggy_id)));   // já vieram do banco e continuam lá
+      const novos = g.itens.filter(x => !ficam.has(String(x.id))), livres = novos.slice(), cicloDoManual = new Map();
       const casadas = reais.filter(r => {
         const i = livres.findIndex(x => Math.abs(x.valor - r.valor) < 0.011 && x.tipo === r.tipo &&
           (parcelaDe(r) && x.parcela ? parcelaDe(r) === x.parcela : diasEntre(x.data, r.data) <= 7));
@@ -177,9 +202,9 @@ export function planejar(dados, pluggy, hoje) {
       const bateTotal = g.fechada && Math.abs(totP - totS) < 0.05;
       if (casadas === reais.length || bateTotal) {
         acao = 'Substituída pelo banco (' + casadas + '/' + reais.length + ' manuais conferidas' + (bateTotal ? ', total confere' : '') + ')';
-        pl.forEach(l => plano.apagar.push(l.id));
-        trocados += pl.length;
-        g.itens.forEach(x => plano.inserir.push(linha(Object.assign({}, x, { ciclo: cicloDoManual.get(x) || null }))));
+        // só saem os manuais e o que sumiu do banco; as linhas do banco que continuam ficam como estão (ciclo e edições do casal)
+        pl.forEach(l => { if (!l.pluggy_id || !ficam.has(String(l.pluggy_id))) { plano.apagar.push(l.id); trocados++; } });
+        novos.forEach(x => plano.inserir.push(linha(Object.assign({}, x, { ciclo: cicloDoManual.get(x) || null }))));
       } else acao = 'Mantida manual: ' + (reais.length - casadas) + ' lançamento(s) manuais ainda não aparecem no banco';
     } else {
       const ids = new Set(g.itens.map(x => String(x.id))), existentes = new Set(comId.map(l => String(l.pluggy_id)));
@@ -396,7 +421,9 @@ export async function aplicar(db, espacoId, plano, agora) {
   for (const u of plano.atualizar) await q(db.from('lancamentos').update(u.campos).eq('espaco_id', espacoId).eq('id', u.id));
   if (plano.inserir.length) await q(db.from('lancamentos').insert(plano.inserir.map(l => Object.assign({}, e, l))));
   const r = plano.resumo;
-  const msg = 'OK — ' + r.lancados + ' lançado(s) do banco, ' + r.trocados + ' substituído(s), ' + r.previstas + ' receita(s) prevista(s)';
+  const paradas = plano.relatorio.filter(x => /^Mantida manual/.test(x.acao || '')).map(x => x.cartao.replace(/^Cartão\s+/, '') + ' ' + x.fatura.slice(5) + '/' + x.fatura.slice(2, 4));
+  const msg = 'OK — ' + r.lancados + ' lançado(s) do banco, ' + r.trocados + ' substituído(s), ' + r.previstas + ' receita(s) prevista(s)'
+    + (paradas.length ? '. Atenção: a fatura ' + paradas.join(', ') + ' tem lançamento feito à mão que o banco não mostra; as compras novas dela só entram quando ele aparecer ou for excluído' : '');
   for (const it of plano.itens) await q(db.from('pluggy_itens').update(Object.assign({ ultima_sync: agora.toISOString(), mensagem: msg }, it.campos)).eq('espaco_id', espacoId).eq('item_id', it.item_id));
   return msg;
 }

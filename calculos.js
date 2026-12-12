@@ -342,7 +342,8 @@
       saude: { ultimaSync, conexoes: itens.map(i => ({ banco: i.banco, forma: i.forma, status: i.status || '', detalhe: i.detalhe || '', leitura: horaSP(i.lido_em), proxima: horaSP(i.proxima_leitura), ultimaSync: i.ultima_sync, desde: i.controlar_desde })), contas: [], ultimoPorForma },
       config: { pronto: !!cfg.pronto, pessoas: cfg.pessoas || [], meta, emails: cfg.emails || '', pluggy: itens.length > 0,
         fixas: fixasCad.map(f => ({ nome: f.nome, cat: f.categoria, dia: f.dia, valor: num(f.valor) })),
-        salarios: (fonte.receitas_fixas || []).filter(r => r.ativa !== false).map(r => ({ pessoa: r.pessoa, desc: r.descricao, dia: r.dia, valor: num(r.valor) })),
+        salarios: (fonte.receitas_fixas || []).filter(r => r.ativa !== false).slice().sort((a, b) => num(a.ordem) - num(b.ordem))
+          .map(r => ({ pessoa: Math.max(0, (cfg.pessoas || []).findIndex(p => p.nome === r.pessoa)), desc: r.descricao, dia: r.dia, valor: num(r.valor) })),
         cartoes: cartoes.map(c => ({ nome: c.nome, banco: c.banco, final: c.final, titular: c.titular, limite: num(c.limite), fech: c.dia_fechamento, venc: c.dia_vencimento })) },
     };
   }
@@ -514,16 +515,25 @@
           const atual = await q(sb.from('config').select('mes_inicial').maybeSingle());
           if (!atual || !atual.mes_inicial) { const d = new Date(); cfg.mes_inicial = d.getFullYear() + '-' + pad(d.getMonth() + 1); }
           await q(sb.from('config').upsert(cfg, { onConflict: 'espaco_id' }));
-          if (Array.isArray(c.salarios)) {
-            await q(sb.from('receitas_fixas').delete().eq('espaco_id', e));
-            const rs = c.salarios.map((s, i) => ({ espaco_id: e, pessoa: (pessoas[+s.pessoa || 0] || pessoas[0]).nome, descricao: String(s.desc || '').slice(0, 80), dia: Math.min(Math.max(+s.dia || 1, 1), 31), valor: +s.valor, ordem: i }));
-            if (rs.length) await q(sb.from('receitas_fixas').insert(rs));
-          }
-          if (Array.isArray(c.fixas)) {
-            await q(sb.from('contas_fixas').delete().eq('espaco_id', e));
-            const fs = c.fixas.map((f, i) => ({ espaco_id: e, nome: String(f.nome || '').slice(0, 80), categoria: f.cat || null, dia: Math.min(Math.max(+f.dia || 0, 0), 31), valor: +f.valor || 0, ordem: i }));
-            if (fs.length) await q(sb.from('contas_fixas').insert(fs));
-          }
+          // Receitas que se repetem e contas fixas: a tela manda a lista inteira. Cada item é casado com a linha que já
+          // existe (pelo nome, senão pela posição) e atualizado no lugar: o id continua (lançamentos ligados a ela não se
+          // perdem) e o que a tela não mostra fica (padrao = texto do salário no extrato, usado pela Pluggy; categoria).
+          // Antes apagava e criava de novo: salvar "Seus dados" sem mudar nada parava a importação do salário.
+          const reescrever = async (tabela, novos, nomeDe) => {
+            const antes = (await q(sb.from(tabela).select('*').order('ordem'))).filter(x => x.ativa !== false);
+            const livres = antes.slice(), chv = s => String(s || '').trim().toUpperCase();
+            const pares = novos.map(n => { const i = livres.findIndex(x => chv(nomeDe(x)) === chv(nomeDe(n))); return i >= 0 ? livres.splice(i, 1)[0] : null; });
+            novos.forEach((n, i) => { if (!pares[i] && livres.length && i < antes.length && livres.includes(antes[i])) pares[i] = livres.splice(livres.indexOf(antes[i]), 1)[0]; });
+            for (const x of livres) await q(sb.from(tabela).delete().eq('id', x.id));
+            for (let i = 0; i < novos.length; i++) {
+              if (pares[i]) await q(sb.from(tabela).update(novos[i]).eq('id', pares[i].id));
+              else await q(sb.from(tabela).insert(novos[i]));
+            }
+          };
+          if (Array.isArray(c.salarios))
+            await reescrever('receitas_fixas', c.salarios.map((s, i) => ({ espaco_id: e, pessoa: (pessoas[+s.pessoa || 0] || pessoas[0]).nome, descricao: String(s.desc || '').slice(0, 80), dia: Math.min(Math.max(+s.dia || 1, 1), 31), valor: +s.valor, ordem: i })), x => x.descricao);
+          if (Array.isArray(c.fixas))
+            await reescrever('contas_fixas', c.fixas.map((f, i) => ({ espaco_id: e, nome: String(f.nome || '').slice(0, 80), categoria: f.cat || null, dia: Math.min(Math.max(+f.dia || 0, 0), 31), valor: +f.valor || 0, ordem: i })), x => x.nome);
           if (Array.isArray(c.cartoes)) {   // os cartões da configuração são os primeiros (ordem 0, 1, …)
             const todos = await q(sb.from('cartoes').select('*').order('ordem'));
             const novos = c.cartoes.map((x, i) => ({ espaco_id: e, nome: nomeCartao(x.nome), banco: String(x.nome || '').replace(/^Cartão\s+/i, ''), limite: +x.limite || null,

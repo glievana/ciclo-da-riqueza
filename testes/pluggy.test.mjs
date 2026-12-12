@@ -74,6 +74,8 @@ await db.exec(`insert into auth.users values ('${UID}', 'ana@ficticio');
     -- fatura de dezembro do Laranja lançada à mão (o Ifood com o ciclo escolhido pelo casal)
     (1, '2026-11-15', 'Mercado', 'Mercado', 'Despesa', 'Cartão Laranja', 'Casal', 120, '2026-12', '2026-12', 'Padrão de vida', 'manual', null),
     (1, '2026-11-19', 'Pizza', 'Restaurante/Delivery', 'Despesa', 'Cartão Laranja', 'Casal', 45.5, '2026-12', '2026-12', 'Padrão de vida', 'manual', null),
+    -- já veio do banco antes e o casal classificou como Eu mereço (não pode voltar para o ciclo padrão)
+    (1, '2026-11-17', 'CINEMA SHOPPING', 'Lazer', 'Despesa', 'Cartão Laranja', 'Casal', 60, '2026-12', '2026-12', 'Eu mereço', 'banco', 'lar-cine'),
     -- fatura de dezembro do Roxo: um manual que o banco ainda não mostra (fica como está)
     (1, '2026-11-25', 'Presente', 'Outros', 'Despesa', 'Cartão Roxo', 'Casal', 99, '2026-12', '2026-12', 'Eu mereço', 'manual', null),
     -- já importados antes: uma pendente que vai voltar com outro id e uma que continua igual
@@ -105,12 +107,19 @@ const P = {
     'conta-lar': [
       tx('lar-1', '2026-11-15', 'SUPERMERCADO BOM PRECO', 120, POSTED('fat-dez')),
       tx('lar-2', '2026-11-18', 'IFOOD *PIZZARIA', 45.5, POSTED('fat-dez')),
+      tx('lar-cine', '2026-11-17', 'CINEMA SHOPPING', 60, POSTED('fat-dez')),
       tx('lar-3', '2026-12-08', 'UBER *TRIP', 30),
       tx('lar-pg', '2026-12-05', 'PAGAMENTO RECEBIDO', -500),
       // compra em 3x no estilo do Inter: todas as parcelas com a data da compra
       tx('lar-m1', '2026-11-28', 'LOJA DE MOVEIS', 200, cc(1, 3, '2026-11-28')),
       tx('lar-m2', '2026-11-28', 'LOJA DE MOVEIS', 200, cc(2, 3, '2026-11-28')),
       tx('lar-m3', '2026-11-28', 'LOJA DE MOVEIS', 200, cc(3, 3, '2026-11-28')),
+      // compra em 4x (caso real de 12/12): a 1/4 confirmada na fatura de dezembro; as futuras chegam com a data do
+      // vencimento da fatura delas, que pela regra do fechamento cairia um mês adiante
+      tx('lar-a1', '2026-11-20', 'ACADEMIA PASSE', 90, Object.assign(cc(1, 4, '2026-11-20', 'fat-dez'), { status: 'POSTED' })),
+      tx('lar-a2', '2027-01-05', 'ACADEMIA PASSE', 90, cc(2, 4, '2026-11-20')),
+      tx('lar-a3', '2027-02-05', 'ACADEMIA PASSE', 90, cc(3, 4, '2026-11-20')),
+      tx('lar-a4', '2027-03-05', 'ACADEMIA PASSE', 90, cc(4, 4, '2026-11-20')),
       // parcela de uma compra que já está em compras (estilo Nubank: data da cobrança)
       tx('lar-nb', '2026-12-01', 'NOTEBOOK LOJA', 300, cc(4, 6, '2026-09-01')),
       // compra antiga, antes do período controlado
@@ -169,6 +178,8 @@ ok(r1.ok, 'a rodada termina', JSON.stringify(r1));
 ok(pedidos.filter(u => u.endsWith('/auth')).length === 1, 'pede a chave da Pluggy uma vez só');
 ok(por('lar-1') && por('lar-1').competencia === '2026-12' && por('lar-1').fatura === '2026-12', 'compra confirmada vai para o mês do vencimento da fatura');
 ok(!L.some(l => l.descricao === 'Mercado' || l.descricao === 'Pizza'), 'fatura com todos os manuais encontrados no banco: manuais trocados pelos do banco');
+{ const cine = L.filter(l => l.pluggy_id === 'lar-cine');
+  ok(cine.length === 1 && cine[0].ciclo === 'Eu mereço', 'trocar os manuais da fatura não apaga nem reclassifica o que já tinha vindo do banco (o Eu mereço do casal fica)', JSON.stringify(cine)); }
 ok(por('lar-2') && por('lar-2').ciclo === 'Padrão de vida', '… e o ciclo escolhido pelo casal no manual passa para o do banco', por('lar-2') && por('lar-2').ciclo);
 ok(por('lar-1') && por('lar-1').ciclo === 'Padrão de vida' && por('lar-1').categoria === 'Mercado', 'categoria pela loja e ciclo padrão da categoria');
 ok(por('lar-3') && por('lar-3').competencia === '2027-01' && por('lar-3').origem === 'banco' && por('lar-3').responsavel === 'Casal', 'compra pendente vai para a fatura aberta, origem banco, Responsável Casal');
@@ -178,6 +189,10 @@ ok(!por('lar-m2') && !por('lar-m3'), 'parcelas 2/3 e 3/3 (faturas futuras) não 
 const comp = (await db.query(`select coalesce(json_agg(x), '[]') as j from compras x where espaco_id = 1`)).rows[0].j;
 const moveis = comp.find(c => c.descricao === 'LOJA DE MOVEIS');
 ok(moveis && moveis.parcelas === 2 && moveis.primeira_fatura === '2027-02' && +moveis.valor_parcela === 200, '… viram uma compra de 2 parcelas a partir de fevereiro (previsão)', JSON.stringify(moveis));
+const acad = comp.find(c => c.descricao === 'ACADEMIA PASSE');
+ok(por('lar-a1') && por('lar-a1').competencia === '2026-12' && por('lar-a2') && por('lar-a2').competencia === '2027-01',
+  'compra em 4x com a 1/4 confirmada em dezembro: a 2/4 vai para a fatura aberta (janeiro), em sequência', JSON.stringify([por('lar-a1'), por('lar-a2')].map(l => l && l.competencia)));
+ok(acad && acad.parcelas === 2 && acad.primeira_fatura === '2027-02', '… e as 3/4 e 4/4 viram previsão de fevereiro e março, sem pular mês', JSON.stringify(acad));
 ok(por('lar-nb') && por('lar-nb').compra_id === '00000000-0000-0000-0000-00000000c0b1', 'parcela de compra que já existe fica ligada a ela (não conta em dobro)');
 ok(!por('lar-velha'), 'compra antes do período controlado não entra');
 ok(!por('rox-p1') && por('rox-c1'), 'pendente que voltou confirmada com outro id: a antiga sai, a nova entra');
