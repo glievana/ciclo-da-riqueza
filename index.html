@@ -1031,12 +1031,18 @@ async function depoisDoLogin() {
   if (cv && !j.ok && j.erro) { const r2 = await c.rpc('meu_espaco', { p_nome: nome }); if (r2.data && r2.data.ok) { toast(j.erro); j = r2.data; } else { telaConta('entrar', j.erro); return; } }
   if (!j.ok && j.espera) { telaEspera(u.email); return; }
   if (!j.ok) throw new Error(j.erro || 'Não encontrou sua conta');
+  // Espaço já copiado para o Supabase (tem configuração lá): o app lê do Supabase sozinho, sem depender do
+  // ?fonte=supabase no link. Caso real de 12/12/2026: celular com o login antigo, planilha desligada e o app
+  // preso entre "Abrindo…" e "Carregando…". Só ?fonte=planilha no endereço mantém a planilha.
+  if (!/[?&]fonte=planilha\b/.test(location.search)) {
+    try { const rc = await c.from('config').select('espaco_id').limit(1); if (!rc.error && rc.data && rc.data.length) localStorage.setItem('cr_fonte', 'supabase'); } catch (x) {}
+  }
   const trocou = localStorage.getItem('cr_api') !== j.api;
   if (trocou) [LS.dados, LS.nome, LS.resp].forEach(x => localStorage.removeItem(x));
   localStorage.setItem('cr_api', j.api); localStorage.setItem(LS.k, j.chave); localStorage.setItem('cr_conta_user', u.id); if (nome) localStorage.setItem('cr_conta_nome', nome);
   if (j.papel === 'parceiro') localStorage.setItem('cr_papel', 'parceiro'); else localStorage.removeItem('cr_papel');
   if (trocou || API !== j.api) { location.reload(); return; }
-  montarVazio(); carregar();
+  est.aposLogin = true; montarVazio(); carregar();
 }
 function telaAceite(nome, parceiro) {
   $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>${nome ? 'Olá, ' + esc(nome) + '!' : 'Quase lá'}</h1>
@@ -1050,6 +1056,13 @@ function telaAceite(nome, parceiro) {
     $('#abtn').disabled = true; localStorage.setItem('cr_aceite_pend', TERMOS_VERSAO);
     try { await depoisDoLogin(); } catch (x) { $('#aerr').textContent = msgAuth(x); $('#abtn').disabled = false; }
   };
+}
+function telaSemLeitura() {
+  $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Não abriu agora</h1>
+    <p>Você entrou na sua conta, mas não deu para abrir os seus números. Verifique a internet e tente de novo. Se continuar, avise o suporte.</p>
+    <button class="btn claro" type="button" id="stenta">Tentar de novo</button><button class="btn claro" type="button" id="ssair">Sair</button></section>`;
+  $('#stenta').onclick = () => { montarVazio(); carregar(); };
+  $('#ssair').onclick = sairConta;
 }
 function telaEspera(email) {
   $('#raiz').innerHTML = `<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Seu Ciclo está quase pronto</h1>
@@ -1260,10 +1273,13 @@ async function carregar(manual, silencioso) {
     if (!est.per || est.mesVisto !== d.mesAtual || (est.per !== 'ano' && !d.meses.some(x => x.mes === est.per))) est.per = d.mesAtual;
     est.mesVisto = d.mesAtual;
     render(); if (manual) toast(avisoBanco ? 'Atualizado, mas os bancos não responderam: ' + avisoBanco : 'Atualizado');
+    est.aposLogin = false;
     if (!est.linkFeito) { est.linkFeito = true; abrirPeloLink(); }
   } catch (e) {
     if (e.message === 'chave') { sair(); return; }
-    if (est.d) { render(); toast('Sem conexão: mostrando os últimos números'); } else login('Não deu para atualizar agora. Verifique a internet.');
+    if (est.d) { render(); toast('Sem conexão: mostrando os últimos números'); }
+    else if (est.aposLogin) telaSemLeitura();   // já logado: voltar para o login abriria de novo e falharia de novo, sem fim
+    else login('Não deu para atualizar agora. Verifique a internet.');
   } finally { const m2 = $('main'); if (m2) m2.classList.remove('carregando'); }
 }
 // ---------------- gravação em segundo plano: a tela responde na hora e a planilha é gravada por trás, em ordem
@@ -1429,7 +1445,7 @@ function montar() {
   }
 }
 function confirmarSaida() { return true; }
-function montarVazio() { $('#raiz').innerHTML = '<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1><p>Carregando a demonstração…</p></section>'; }
+function montarVazio() { $('#raiz').innerHTML = '<section class="entrada"><img class="logo" src="icon-192.png" alt=""><h1>Ciclo da Riqueza</h1><p>' + (DEMO ? 'Carregando a demonstração…' : 'Carregando…') + '</p></section>'; }
 function irPara(t) { est.tela = t; if (t === 'cartoes' && est.per === 'ano') est.per = est.d.mesAtual; render(); scrollTo(0, 0); }
 
 function render() {
