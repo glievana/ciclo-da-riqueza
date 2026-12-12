@@ -1034,9 +1034,7 @@ async function depoisDoLogin() {
   // Espaço já copiado para o Supabase (tem configuração lá): o app lê do Supabase sozinho, sem depender do
   // ?fonte=supabase no link. Caso real de 12/12/2026: celular com o login antigo, planilha desligada e o app
   // preso entre "Abrindo…" e "Carregando…". Só ?fonte=planilha no endereço mantém a planilha.
-  if (!/[?&]fonte=planilha\b/.test(location.search)) {
-    try { const rc = await c.from('config').select('espaco_id').limit(1); if (!rc.error && rc.data && rc.data.length) localStorage.setItem('cr_fonte', 'supabase'); } catch (x) {}
-  }
+  if (!/[?&]fonte=planilha\b/.test(location.search)) await conferirFonte(c, true);
   const trocou = localStorage.getItem('cr_api') !== j.api;
   if (trocou) [LS.dados, LS.nome, LS.resp].forEach(x => localStorage.removeItem(x));
   localStorage.setItem('cr_api', j.api); localStorage.setItem(LS.k, j.chave); localStorage.setItem('cr_conta_user', u.id); if (nome) localStorage.setItem('cr_conta_nome', nome);
@@ -1071,9 +1069,21 @@ function telaEspera(email) {
   $('#etenta').onclick = () => depoisDoLogin().catch(x => toast(msgAuth(x)));
   $('#esair').onclick = sairConta;
 }
+// Lê do Supabase o espaço que já tem configuração lá; o que ainda não tem volta para a planilha (a não ser que o
+// endereço peça ?fonte=supabase). Devolve true se mudou. Erro de rede não muda nada.
+async function conferirFonte(c, voltar) {
+  try {
+    const rc = await c.from('config').select('espaco_id').limit(1); if (rc.error || !rc.data) return false;
+    const antes = localStorage.getItem('cr_fonte');
+    if (rc.data.length) localStorage.setItem('cr_fonte', 'supabase');
+    else if (voltar && antes === 'supabase' && !/[?&]fonte=supabase\b/.test(location.search)) localStorage.removeItem('cr_fonte');
+    return localStorage.getItem('cr_fonte') !== antes;
+  } catch (x) { return false; }
+}
 async function sairConta() {
   try { if (contaOn()) { const c = await supa(); await c.auth.signOut(); } } catch (x) {}
-  ['cr_api', 'cr_conta_user', 'cr_papel'].forEach(x => localStorage.removeItem(x));
+  // o próximo que entrar neste celular começa do zero: fonte, convite guardado e erros na fila eram de quem saiu
+  ['cr_api', 'cr_conta_user', 'cr_papel', 'cr_fonte', 'cr_convite', 'cr_erros_fila'].forEach(x => localStorage.removeItem(x));
   [LS.k, LS.nome, LS.resp, LS.dados].forEach(k => localStorage.removeItem(k)); est.d = null;
   location.replace(location.pathname);
 }
@@ -3539,7 +3549,10 @@ addEventListener('scroll', () => { const t = document.querySelector('.topo'); if
   try { est.d = ajustarParcelas(JSON.parse(localStorage.getItem(LS.dados) || 'null')); } catch (x) { est.d = null; }
   if (!chave()) { login(); return; }
   if (est.d && !(est.d.config && (!est.d.config.pronto || !localStorage.getItem(LS.nome)))) { est.per = est.d.mesAtual; est.mesVisto = est.d.mesAtual; montar(); render(); }
-  carregar();
+  // com conta e ainda lendo da planilha: antes de ler, confere se o espaço já foi copiado para o Supabase
+  if (contaOn() && localStorage.getItem('cr_conta_user') && !fonteSupabase() && !/[?&]fonte=planilha\b/.test(location.search))
+    supa().then(c => conferirFonte(c, false)).catch(() => {}).then(() => carregar());
+  else carregar();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>

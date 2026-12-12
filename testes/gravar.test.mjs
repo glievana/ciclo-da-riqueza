@@ -177,6 +177,20 @@ let D0 = await ler();
   ok(cfg.mes_inicial === '2026-06' && cfg.pronto, 'configurar de novo não muda o mês inicial');
   await grava({ acao: 'configurar', c: { pessoas: [{ nome: 'Ana' }, { nome: 'Beto' }], salarios: [{ pessoa: 0, desc: 'Salário Ana', dia: 20, valor: 3300 }] } });
   ok((await db.query(`select count(*)::int n from receitas_fixas where espaco_id = 1`)).rows[0].n === 1 && (await ler()).config.fixas.length === 2, 'reconfigurar troca as receitas e não mexe no que não veio (contas fixas)');
+  // caso real de 12/12: salvar "Seus dados" sem mudar nada não pode apagar o texto do salário no extrato (padrao,
+  // usado pela Pluggy), a categoria, nem trocar de quem é a receita; e as linhas ficam com o mesmo id
+  await grava({ acao: 'configurar', c: { pessoas: [{ nome: 'Ana' }, { nome: 'Beto' }], salarios: [{ pessoa: 1, desc: 'Salário Beto', dia: 5, valor: 4200 }, { pessoa: 0, desc: 'Salário Ana', dia: 20, valor: 3000 }] } });
+  await db.query(`update receitas_fixas set padrao = 'EMPRESA X', categoria = 'Salário' where espaco_id = 1 and descricao = 'Salário Beto'`);
+  const antes = (await db.query(`select id, descricao from receitas_fixas where espaco_id = 1 order by ordem`)).rows;
+  const telaSal = (await ler()).config.salarios;
+  ok(telaSal[0].pessoa === 1 && telaSal[1].pessoa === 0, 'a tela recebe de quem é cada receita (Beto = pessoa 2, Ana = pessoa 1)', JSON.stringify(telaSal));
+  await grava({ acao: 'configurar', c: { pessoas: [{ nome: 'Ana' }, { nome: 'Beto' }], salarios: telaSal } });   // salvar sem mudar nada
+  const depois = (await db.query(`select id, pessoa, descricao, padrao, categoria, valor from receitas_fixas where espaco_id = 1 order by ordem`)).rows;
+  ok(depois.length === 2 && depois[0].padrao === 'EMPRESA X' && depois[0].categoria === 'Salário' && depois[0].pessoa === 'Beto' && depois[1].pessoa === 'Ana'
+    && depois.every((x, i) => x.id === antes[i].id), 'salvar "Seus dados" sem mudar nada mantém o texto do salário no extrato, a categoria, de quem é e o id', JSON.stringify(depois));
+  await grava({ acao: 'configurar', c: { pessoas: [{ nome: 'Ana' }, { nome: 'Beto' }], salarios: [{ pessoa: 1, desc: 'Salário Beto', dia: 5, valor: 4500 }] } });
+  const so = (await db.query(`select id, descricao, padrao, valor from receitas_fixas where espaco_id = 1`)).rows;
+  ok(so.length === 1 && so[0].id === antes[0].id && so[0].padrao === 'EMPRESA X' && +so[0].valor === 4500, 'mudar o valor e tirar uma receita: a que fica guarda o texto do extrato; a tirada sai', JSON.stringify(so));
   const semNome = await grava({ acao: 'configurar', c: { pessoas: [{ nome: ' ' }] } });
   ok(!semNome.ok, 'configurar sem nome é recusado');
 }
